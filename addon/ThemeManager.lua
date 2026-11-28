@@ -325,7 +325,6 @@ function ThemeManager:BuildThemeSection(Tab)
 			self.Library:UpdateTheme()
 		end,
 	})
-	self._RefreshThemePicker = Render
 	task.defer(Render)
 	return Group
 end

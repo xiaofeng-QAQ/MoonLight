@@ -185,10 +185,11 @@ function ThemeManager:Load()
 	return nil
 end
 
-function ThemeManager:BuildThemeSection(Tab)
+function ThemeManager:BuildThemeSection(Tab, Options)
 	if not self.Library then return end
-	local Group = Tab:CreateGroup("Theme Manager")
-	Group:AddLabel("Search themes or pick a preview card. Gradient presets apply instantly.")
+	Options = Options or {}
+	local Group = Tab:CreateGroup(Options.Title or "Theme", {Side = Options.Side or 2})
+	Group:AddLabel("Pick a theme from the dropdown. Gradient presets apply instantly.")
 	self.ThemeDropdown = Group:AddDropdown({
 		Text = "Theme",
 		Values = self:GetThemeList(),
@@ -198,112 +199,12 @@ function ThemeManager:BuildThemeSection(Tab)
 			self:ApplyTheme(Value)
 		end,
 	})
-
-	local SearchText = ""
-	local Canvas = Group:AddCanvas({
-		Height = 150,
-		BackgroundTransparency = 0.35,
-		CornerRadius = 8,
-		StrokeColor = "AccentColor",
-		StrokeTransparency = 0.55,
-	})
-
-	local function Render()
-		Canvas:Clear()
-		local Names = {}
-		local Query = string.lower(SearchText or "")
-		for _, Name in ipairs(self:GetThemeList()) do
-			if Query == "" or string.find(string.lower(Name), Query, 1, true) then
-				table.insert(Names, Name)
-			end
-		end
-		local Width = Canvas.Layer.AbsoluteSize.X
-		if Width < 20 then
-			Width = 320
-		end
-		local Gap = 8
-		local CardHeight = 64
-		local CardWidth = math.max(80, (Width - Gap) / 2)
-		for Index, Name in ipairs(Names) do
-			local Column = (Index - 1) % 2
-			local Row = math.floor((Index - 1) / 2)
-			local Theme = self.BuiltInThemes[Name]
-			local IsSelected = Name == self.CurrentTheme
-			local Card = Canvas:AddFrame({
-				Position = UDim2.fromOffset(Column * (CardWidth + Gap), Row * (CardHeight + Gap)),
-				Size = UDim2.fromOffset(CardWidth, CardHeight),
-				BackgroundColor3 = Theme.Accent,
-				BackgroundTransparency = 0.1,
-				CornerRadius = 6,
-				Stroke = true,
-				StrokeColor = IsSelected and "AccentColor" or "OutlineColor",
-				StrokeThickness = IsSelected and 2 or 1,
-				StrokeTransparency = IsSelected and 0 or 0.45,
-				ZIndex = 6,
-			})
-			Canvas:AddGradient(Card, {
-				Color = Theme.GradientColorSequence,
-				Rotation = Theme.GradientRotation,
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.12),
-					NumberSequenceKeypoint.new(1, 0.55),
-				}),
-			})
-			Canvas:AddFrame({
-				Position = UDim2.new(0, 0, 1, -22),
-				Size = UDim2.new(1, 0, 0, 22),
-				BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-				BackgroundTransparency = 0.38,
-				ZIndex = 7,
-			})
-			Canvas:AddText({
-				Text = Name,
-				Position = UDim2.fromOffset(8, 4),
-				Size = UDim2.new(1, -12, 0, 16),
-				TextSize = 12,
-				TextColor3 = "WhiteColor",
-				TextTransparency = 0,
-				ZIndex = 8,
-			})
-			Canvas:AddText({
-				Text = IsSelected and "Selected" or "Gradient preset",
-				Position = UDim2.new(0, 8, 1, -21),
-				Size = UDim2.new(1, -12, 0, 18),
-				TextSize = 10,
-				TextColor3 = "WhiteColor",
-				TextTransparency = 0.25,
-				ZIndex = 8,
-			})
-			Card.InputBegan:Connect(function(Input)
-				if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-					self:ApplyTheme(Name)
-					if self.ThemeDropdown then
-						self.ThemeDropdown:SetValue(Name, true)
-					end
-					Render()
-				end
-			end)
-		end
-		Canvas:SetHeight(math.max(80, math.ceil(#Names / 2) * (CardHeight + Gap) + 6))
-	end
-
-	Group:AddTextbox({
-		Text = "Search Themes",
-		Placeholder = "aurora, neon, ocean...",
-		Flag = "MoonLight_ThemeSearch",
-		Live = true,
-		Callback = function(Text)
-			SearchText = Text or ""
-			Render()
-		end,
-	})
 	Group:AddButton({
 		Text = "Refresh Themes",
 		Callback = function()
 			if self.ThemeDropdown then
 				self.ThemeDropdown:Refresh(self:GetThemeList())
 			end
-			Render()
 		end,
 	})
 	Group:AddButton({
@@ -313,7 +214,6 @@ function ThemeManager:BuildThemeSection(Tab)
 			if self.ThemeDropdown then
 				self.ThemeDropdown:SetValue("MoonLight", true)
 			end
-			Render()
 		end,
 	})
 	Group:AddTextbox({
@@ -325,7 +225,6 @@ function ThemeManager:BuildThemeSection(Tab)
 			self.Library:UpdateTheme()
 		end,
 	})
-	task.defer(Render)
 	return Group
 end
 

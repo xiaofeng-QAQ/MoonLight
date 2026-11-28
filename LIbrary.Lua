@@ -46,53 +46,26 @@ local function GetViewport()
 	return Viewport
 end
 
-local STYLE_MOONLIGHT = "MoonLight"
-local STYLE_OBSIDIAN = "Obsidian"
+local MoonlightStyle = "MoonLight"
+local ObsidianStyle = "Obsidian"
 
-local STYLE_ALIASES = {
-	moonlight = STYLE_MOONLIGHT,
-	["moon light"] = STYLE_MOONLIGHT,
-	moon = STYLE_MOONLIGHT,
-	obsidian = STYLE_OBSIDIAN,
-	obsidan = STYLE_OBSIDIAN,
+local StyleAliases = {
+	moonlight = MoonlightStyle,
+	["moon light"] = MoonlightStyle,
+	moon = MoonlightStyle,
+	obsidian = ObsidianStyle,
+	obsidan = ObsidianStyle,
 }
 
 local function NormalizeStyle(Name)
 	if type(Name) ~= "string" then
 		return nil
 	end
-	return STYLE_ALIASES[string.lower(Name)]
+	return StyleAliases[string.lower(Name)]
 end
 
-local StylePalettes = {
-	[STYLE_MOONLIGHT] = {
-		Background = Color3.fromRGB(12, 12, 18),
-		PageBackground = Color3.fromRGB(9, 9, 16),
-		Outline = Color3.fromRGB(65, 65, 95),
-		Inline = Color3.fromRGB(30, 30, 44),
-		ElementBackground = Color3.fromRGB(22, 22, 33),
-		ElementStroke = Color3.fromRGB(60, 60, 88),
-		Text = Color3.fromRGB(235, 235, 248),
-		TextDark = Color3.fromRGB(140, 140, 165),
-		Accent = Color3.fromRGB(139, 92, 246),
-		AccentDark = Color3.fromRGB(109, 62, 216),
-	},
-	[STYLE_OBSIDIAN] = {
-		Background = Color3.fromRGB(15, 15, 15),
-		PageBackground = Color3.fromRGB(16, 16, 16),
-		Outline = Color3.fromRGB(40, 40, 40),
-		Inline = Color3.fromRGB(25, 25, 25),
-		ElementBackground = Color3.fromRGB(30, 30, 30),
-		ElementStroke = Color3.fromRGB(40, 40, 40),
-		Text = Color3.fromRGB(255, 255, 255),
-		TextDark = Color3.fromRGB(128, 128, 128),
-		Accent = Color3.fromRGB(125, 85, 255),
-		AccentDark = Color3.fromRGB(95, 60, 215),
-	},
-}
-
 local Library = {
-	Version = "2.1.0",
+	Version = "2.2.0",
 	IsMobile = IsMobile,
 	IsPC = not IsMobile,
 	Open = true,
@@ -101,8 +74,7 @@ local Library = {
 	Flags = {},
 	ThemeObjects = {},
 	Signals = {ThemeChanged = Signal.new()},
-	Style = STYLE_MOONLIGHT,
-	ActiveTheme = STYLE_MOONLIGHT,
+	Style = MoonlightStyle,
 	SnowEnabled = true,
 	Theme = {
 		Background = Color3.fromRGB(12, 12, 18),
@@ -116,6 +88,8 @@ local Library = {
 		Accent = Color3.fromRGB(139, 92, 246),
 		AccentDark = Color3.fromRGB(109, 62, 216),
 		BackgroundImage = "",
+		GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
+		GradientRotation = 90,
 	},
 }
 
@@ -124,15 +98,13 @@ Library._Connections = {}
 local function ComputeMetrics(Style)
 	local Viewport = GetViewport()
 
-	if Style == STYLE_OBSIDIAN then
+	if Style == ObsidianStyle then
 		local MaxX = math.max(1, Viewport.X - 64)
 		local MaxY = math.max(1, Viewport.Y - 64)
 		local MinW = math.min(480, MaxX)
 		local MinH = math.min(IsMobile and 240 or 360, MaxY)
 		local Width = math.clamp(720, MinW, MaxX)
 		local Height = math.clamp(600, MinH, MaxY)
-		-- Obsidian's window is already clamped to the viewport; its 0.8 scale
-		-- only applies to the loading screen, so the window scale stays 1.
 		local Scale = 1
 
 		return {
@@ -162,8 +134,10 @@ local function ComputeMetrics(Style)
 
 	local Width, Height
 	if IsMobile then
-		Width = math.clamp(Viewport.X - 20, 300, 460)
-		Height = math.clamp(Viewport.Y - 140, 380, 640)
+		Width = math.clamp(Viewport.X * 0.94, 340, 720)
+		Height = math.clamp(Viewport.Y * 0.92, 380, 780)
+		Width = math.min(Width, math.max(200, Viewport.X - 16))
+		Height = math.min(Height, math.max(200, Viewport.Y - 24))
 	else
 		Width, Height = 600, 440
 	end
@@ -193,7 +167,186 @@ local function ComputeMetrics(Style)
 	}
 end
 
-Library.Metrics = ComputeMetrics(STYLE_MOONLIGHT)
+Library.Metrics = ComputeMetrics(MoonlightStyle)
+
+local ColorAliases = {
+	AccentColor = "Accent",
+	MainColor = "Inline",
+	BackgroundColor = "Background",
+	PageColor = "PageBackground",
+	OutlineColor = "Outline",
+	FontColor = "Text",
+	TextColor = "Text",
+	DarkColor = "Background",
+	WhiteColor = "Text",
+	ElementColor = "ElementBackground",
+	StrokeColor = "ElementStroke",
+}
+
+local function ResolveColor(Value, Fallback)
+	if typeof(Value) == "Color3" then
+		return Value
+	end
+	if type(Value) == "string" then
+		local Key = ColorAliases[Value] or Value
+		local Color = Library.Theme[Key]
+		if typeof(Color) == "Color3" then
+			return Color
+		end
+	end
+	return Fallback or Library.Theme.Text
+end
+
+local function IsHttpUrl(Value)
+	return type(Value) == "string" and string.match(Value, "^https?://") ~= nil
+end
+
+local function EnsureFolder(Path)
+	if type(isfolder) ~= "function" or type(makefolder) ~= "function" then
+		return
+	end
+	local Current = ""
+	for Segment in string.gmatch(Path, "[^/]+") do
+		Current = Current .. Segment
+		if not isfolder(Current) then
+			makefolder(Current)
+		end
+		Current = Current .. "/"
+	end
+end
+
+local function SanitizeAssetName(Value)
+	local Cleaned = string.gsub(tostring(Value or "asset"), "[?#].*$", "")
+	Cleaned = string.gsub(Cleaned, "[^%w_%-%.]", "_")
+	Cleaned = string.gsub(Cleaned, "_+", "_")
+	Cleaned = string.gsub(Cleaned, "^_+", "")
+	Cleaned = string.gsub(Cleaned, "_+$", "")
+	return Cleaned ~= "" and Cleaned or "asset"
+end
+
+local function GetAssetFileName(Url, Info, Extension)
+	local Name = Info.FileName or Info.Name
+	if not Name or Name == "" then
+		local CleanUrl = string.gsub(Url, "[?#].*$", "")
+		Name = string.match(CleanUrl, "[^/]+$") or "asset"
+	end
+	Name = SanitizeAssetName(Name)
+	if Extension and not string.match(Name, "%.[%w]+$") then
+		Name = Name .. "." .. string.gsub(Extension, "^%.", "")
+	end
+	return Name
+end
+
+local function DownloadAssetFile(Url, Folder, Extension, Info)
+	Info = type(Info) == "table" and Info or {}
+	if not IsHttpUrl(Url) then
+		return Url
+	end
+	if type(getcustomasset) ~= "function" or type(writefile) ~= "function" or type(isfile) ~= "function" then
+		return Url
+	end
+	local FileName = GetAssetFileName(Url, Info, Extension)
+	local Path = Folder .. "/" .. FileName
+	EnsureFolder(Folder)
+	if Info.ForceRedownload == true or not isfile(Path) then
+		local Ok = pcall(function()
+			writefile(Path, game:HttpGet(Url))
+		end)
+		if not Ok then
+			return Url
+		end
+	end
+	local Ok, Asset = pcall(getcustomasset, Path)
+	if Ok and Asset then
+		return Asset
+	end
+	return Url
+end
+
+function Library:DownloadSprite(Url, Info)
+	Info = type(Info) == "table" and Info or {}
+	return DownloadAssetFile(Url, Info.Folder or "MoonLight/sprites", Info.Extension or "png", Info)
+end
+
+function Library:DownloadVideo(Url, Info)
+	Info = type(Info) == "table" and Info or {}
+	return DownloadAssetFile(Url, Info.Folder or "MoonLight/videos", Info.Extension or "webm", Info)
+end
+
+function Library:DownloadImage(Url, Info)
+	Info = type(Info) == "table" and Info or {}
+	return DownloadAssetFile(Url, Info.Folder or "MoonLight/images", Info.Extension or "png", Info)
+end
+
+local function ResolveImage(Url, Info)
+	if type(Url) == "number" then
+		return "rbxassetid://" .. tostring(Url)
+	end
+	if not Url or Url == "" then
+		return ""
+	end
+	if IsHttpUrl(Url) then
+		return Library:DownloadSprite(Url, Info)
+	end
+	return Url
+end
+
+local function BuildSpriteFrames(Info)
+	local Frames = {}
+	if type(Info.Frames) == "table" then
+		for _, Frame in ipairs(Info.Frames) do
+			table.insert(Frames, {
+				Offset = Frame.Offset or Frame.ImageRectOffset or Vector2.new(0, 0),
+				Size = Frame.Size or Frame.ImageRectSize or Info.FrameSize or Vector2.new(0, 0),
+			})
+		end
+	end
+	if #Frames == 0 and Info.FrameSize and Info.FrameCount then
+		local Columns = Info.Columns or Info.FrameCount
+		for Index = 0, Info.FrameCount - 1 do
+			table.insert(Frames, {
+				Offset = Vector2.new((Index % Columns) * Info.FrameSize.X, math.floor(Index / Columns) * Info.FrameSize.Y),
+				Size = Info.FrameSize,
+			})
+		end
+	end
+	return Frames
+end
+
+function Library:AnimateSprite(ImageObject, Info)
+	local Frames = BuildSpriteFrames(Info)
+	if #Frames == 0 then
+		return nil
+	end
+	local Fps = math.max(1, tonumber(Info.Fps or Info.FPS) or 24)
+	local Loop = Info.Loop ~= false
+	local Token = tostring({})
+	ImageObject:SetAttribute("MoonLightSpriteId", Token)
+	task.spawn(function()
+		local Index = 1
+		while ImageObject.Parent and ImageObject:GetAttribute("MoonLightSpriteId") == Token do
+			local Frame = Frames[Index]
+			ImageObject.ImageRectOffset = Frame.Offset
+			ImageObject.ImageRectSize = Frame.Size
+			task.wait(1 / Fps)
+			Index = Index + 1
+			if Index > #Frames then
+				if not Loop then
+					break
+				end
+				Index = 1
+			end
+		end
+	end)
+	return Token
+end
+
+function Library:StopSprite(ImageObject)
+	if ImageObject then
+		ImageObject:SetAttribute("MoonLightSpriteId", nil)
+	end
+end
+
 
 local function New(ClassName, Properties, Children)
 	local Object = Instance.new(ClassName)
@@ -212,6 +365,28 @@ local function Tween(Object, Time, Properties, Style, Direction)
 	local T = TweenService:Create(Object, TweenInfo.new(Time, Style or Enum.EasingStyle.Quint, Direction or Enum.EasingDirection.Out), Properties)
 	T:Play()
 	return T
+end
+
+local function ResolveGradient(Info)
+	Info = Info or {}
+	local Color = Info.Color or Info.ColorSequence or Info.GradientColorSequence
+	if typeof(Color) ~= "ColorSequence" then
+		Color = ColorSequence.new(Library.Theme.Accent, Library.Theme.AccentDark)
+	end
+	return Color, Info.Rotation or 35, Info.Transparency
+end
+
+local function AddGradientTo(Target, GradientInfo)
+	if not Target or typeof(GradientInfo) ~= "table" then
+		return nil
+	end
+	local Color, Rotation, Transparency = ResolveGradient(GradientInfo)
+	return New("UIGradient", {
+		Parent = Target,
+		Color = Color,
+		Rotation = Rotation,
+		Transparency = Transparency,
+	})
 end
 
 local function SetIcon(ImageLabel, Name)
@@ -335,15 +510,7 @@ function Library:SetLocked(State)
 end
 
 function Library:GetStyleList()
-	return {STYLE_MOONLIGHT, STYLE_OBSIDIAN}
-end
-
-function Library:ApplyStylePalette()
-	local Palette = StylePalettes[self.Style] or StylePalettes[STYLE_MOONLIGHT]
-	for Key, Value in pairs(Palette) do
-		self.Theme[Key] = Value
-	end
-	self:UpdateTheme()
+	return {MoonlightStyle, ObsidianStyle}
 end
 
 function Library:SetStyle(Name, Silent)
@@ -356,15 +523,6 @@ function Library:SetStyle(Name, Silent)
 	end
 
 	self.Style = Normalized
-
-	local DefaultTheme = self.ActiveTheme == nil
-		or self.ActiveTheme == STYLE_MOONLIGHT
-		or self.ActiveTheme == STYLE_OBSIDIAN
-
-	if DefaultTheme then
-		self.ActiveTheme = Normalized
-		self:ApplyStylePalette()
-	end
 
 	if not Silent and type(self.OnStyleChange) == "function" then
 		task.spawn(self.OnStyleChange, Normalized)
@@ -498,6 +656,782 @@ local function CreateSnowflake(Parent)
 	return Holder
 end
 
+
+local KeySystemDefaults = {
+	Title = "MoonLight",
+	SubTitle = "Glass Access",
+	KeyLabel = "License Key",
+	Placeholder = "Enter your key...",
+	ActivateText = "Activate",
+	CopyText = "Copy Key",
+	GetKeyText = "Get Key",
+	GetKeyUrl = "",
+	ApiUrl = "",
+	Keys = {},
+	KeyFile = "MoonLight/key.txt",
+	SaveKey = true,
+	AutoCheck = true,
+}
+
+local KeySystem = {}
+KeySystem.__index = KeySystem
+
+local function Trim(Text)
+	return (string.gsub(tostring(Text or ""), "^%s*(.-)%s*$", "%1"))
+end
+
+local function UrlEncode(Text)
+	return tostring(Text):gsub("([^%w%-%._~])", function(Character)
+		return string.format("%%%02X", string.byte(Character))
+	end)
+end
+
+local function ReadStoredKey(Path)
+	local Ok, Result = pcall(function()
+		if type(isfile) == "function" and type(readfile) == "function" and isfile(Path) then
+			return readfile(Path)
+		end
+	end)
+	if Ok and type(Result) == "string" then
+		return Result
+	end
+	return nil
+end
+
+local function WriteStoredKey(Path, Value)
+	pcall(function()
+		if type(makefolder) == "function" and type(isfolder) == "function" and not isfolder("MoonLight") then
+			makefolder("MoonLight")
+		end
+		if type(writefile) == "function" then
+			writefile(Path, Value)
+		end
+	end)
+end
+
+local function KeyResponseValid(Body)
+	local Lower = string.lower(tostring(Body or ""))
+	if string.find(Lower, "invalid", 1, true) or string.find(Lower, "expired", 1, true) then
+		return false
+	end
+	if Lower == "true" or Lower == "valid" or Lower == "success" or Lower == "ok" then
+		return true
+	end
+	if string.find(Lower, '"valid"%s*:%s*true') or string.find(Lower, '"success"%s*:%s*true') or string.find(Lower, '"status"%s*:%s*"ok"') then
+		return true
+	end
+	return false
+end
+
+local function RemoveKeyBlur()
+	for _, Child in ipairs(Lighting:GetChildren()) do
+		if Child:IsA("BlurEffect") and Child.Name == "MoonLightKeyBlur" then
+			Child:Destroy()
+		end
+	end
+end
+
+local function AddKeyBlur()
+	RemoveKeyBlur()
+	local Blur = Instance.new("BlurEffect")
+	Blur.Name = "MoonLightKeyBlur"
+	Blur.Size = 22
+	Blur.Parent = Lighting
+end
+
+function KeySystem.new(LibraryRef, Options)
+	local self = setmetatable({}, KeySystem)
+	self.Library = LibraryRef
+	self.Options = Options or {}
+	for Key, Value in pairs(KeySystemDefaults) do
+		if self.Options[Key] == nil then
+			self.Options[Key] = Value
+		end
+	end
+	self.Theme = LibraryRef.Theme
+	self.Busy = false
+	self.Granted = false
+	self:Build()
+	self:Show()
+	if self.Options.AutoCheck then
+		self:AutoCheck()
+	end
+	return self
+end
+
+function KeySystem:Build()
+	local Theme = self.Theme
+	local Options = self.Options
+	local Viewport = GetViewport()
+	local Mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local PanelWidth = Mobile and math.clamp(Viewport.X - 40, 300, 430) or 430
+	local PanelHeight = math.min(336, math.max(300, Viewport.Y - 32))
+
+	local ScreenGui = New("ScreenGui", {
+		Name = "MoonLightKeySystem",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = 1000,
+	})
+	pcall(function()
+		ScreenGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+	end)
+	if not ScreenGui.Parent then
+		ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+	end
+	self.ScreenGui = ScreenGui
+
+	local Overlay = New("Frame", {
+		Parent = ScreenGui,
+		BackgroundColor3 = Color3.fromRGB(3, 3, 7),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 1,
+	})
+	self.Overlay = Overlay
+
+	local Panel = New("CanvasGroup", {
+		Parent = ScreenGui,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(PanelWidth, PanelHeight),
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 0.22,
+		BorderSizePixel = 0,
+		GroupTransparency = 1,
+		ZIndex = 2,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, 16)}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.78),
+				NumberSequenceKeypoint.new(0.5, 0.94),
+				NumberSequenceKeypoint.new(1, 0.82),
+			}),
+			Rotation = 90,
+		}),
+		New("UIPadding", {
+			PaddingTop = UDim.new(0, 22),
+			PaddingBottom = UDim.new(0, 18),
+			PaddingLeft = UDim.new(0, 22),
+			PaddingRight = UDim.new(0, 22),
+		}),
+	})
+	self.Panel = Panel
+
+	local PanelScale = New("UIScale", {Parent = Panel, Scale = 0.94})
+	self.PanelScale = PanelScale
+
+	New("TextLabel", {
+		Parent = Panel,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 28),
+		Font = Enum.Font.GothamBold,
+		TextSize = 22,
+		Text = Options.Title,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 3,
+	}, {
+		New("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(205, 180, 255)),
+				ColorSequenceKeypoint.new(1, Theme.Accent),
+			}),
+			Rotation = 15,
+		}),
+	})
+
+	New("TextLabel", {
+		Parent = Panel,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 30),
+		Size = UDim2.new(1, 0, 0, 18),
+		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		Text = Options.SubTitle,
+		TextColor3 = Theme.TextDark,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 3,
+	})
+
+	New("Frame", {
+		Parent = Panel,
+		Position = UDim2.fromOffset(0, 56),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Outline,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	})
+
+	New("TextLabel", {
+		Parent = Panel,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 68),
+		Size = UDim2.new(1, 0, 0, 14),
+		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		Text = Options.KeyLabel,
+		TextColor3 = Theme.TextDark,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 3,
+	})
+
+	local InputFrame = New("Frame", {
+		Parent = Panel,
+		Position = UDim2.fromOffset(0, 86),
+		Size = UDim2.new(1, 0, 0, 42),
+		BackgroundColor3 = Theme.Inline,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
+		New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+		New("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}),
+	})
+
+	local Input = New("TextBox", {
+		Parent = InputFrame,
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Font = Enum.Font.Gotham,
+		TextSize = 14,
+		Text = "",
+		PlaceholderText = Options.Placeholder,
+		PlaceholderColor3 = Theme.TextDark,
+		TextColor3 = Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ClearTextOnFocus = false,
+		ZIndex = 4,
+	})
+	self.Input = Input
+
+	local Status = New("TextLabel", {
+		Parent = Panel,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 134),
+		Size = UDim2.new(1, 0, 0, 18),
+		Font = Enum.Font.Gotham,
+		TextSize = 12,
+		Text = "",
+		TextColor3 = Theme.TextDark,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 3,
+	})
+	self.Status = Status
+
+	local Activate = New("TextButton", {
+		Parent = Panel,
+		Position = UDim2.fromOffset(0, 162),
+		Size = UDim2.new(0.58, -4, 0, 38),
+		BackgroundColor3 = Theme.Accent,
+		BorderSizePixel = 0,
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		Text = Options.ActivateText,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		AutoButtonColor = false,
+		ZIndex = 3,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
+		New("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.Accent),
+				ColorSequenceKeypoint.new(1, Theme.AccentDark),
+			}),
+			Rotation = 10,
+		}),
+	})
+	self.ActivateButton = Activate
+
+	local Copy = New("TextButton", {
+		Parent = Panel,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 162),
+		Size = UDim2.new(0.4, -4, 0, 38),
+		BackgroundColor3 = Theme.Inline,
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		Font = Enum.Font.Gotham,
+		TextSize = 13,
+		Text = Options.CopyText,
+		TextColor3 = Theme.Text,
+		AutoButtonColor = false,
+		ZIndex = 3,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
+		New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+	})
+	self.CopyButton = Copy
+
+	local GetKey = New("TextButton", {
+		Parent = Panel,
+		Position = UDim2.fromOffset(0, 210),
+		Size = UDim2.new(1, 0, 0, 16),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		TextSize = 11,
+		Text = Options.GetKeyUrl ~= "" and Options.GetKeyText or "",
+		TextColor3 = Theme.Accent,
+		TextTransparency = 0.2,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		AutoButtonColor = false,
+		Visible = Options.GetKeyUrl ~= "",
+		ZIndex = 3,
+	})
+	self.GetKeyButton = GetKey
+
+	New("TextLabel", {
+		Parent = Panel,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 0, 14),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.Gotham,
+		TextSize = 10,
+		Text = "MoonLight  •  Glass UI",
+		TextColor3 = Theme.TextDark,
+		TextTransparency = 0.45,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 3,
+	})
+
+	Activate.MouseEnter:Connect(function()
+		Tween(Activate, 0.15, {BackgroundColor3 = Theme.AccentDark})
+	end)
+	Activate.MouseLeave:Connect(function()
+		Tween(Activate, 0.15, {BackgroundColor3 = Theme.Accent})
+	end)
+	Activate.MouseButton1Click:Connect(function()
+		self:Activate()
+	end)
+
+	Copy.MouseButton1Click:Connect(function()
+		self:CopyKey()
+	end)
+
+	GetKey.MouseButton1Click:Connect(function()
+		self:CopyGetKey()
+	end)
+
+	Input.FocusLost:Connect(function(EnterPressed)
+		if EnterPressed then
+			self:Activate()
+		end
+	end)
+end
+
+function KeySystem:SetStatus(Text, Color)
+	if not self.Status or not self.Status.Parent then
+		return
+	end
+	self.Status.Text = Text or ""
+	self.Status.TextColor3 = Color or self.Theme.TextDark
+end
+
+function KeySystem:Shake()
+	local Panel = self.Panel
+	if not Panel or not Panel.Parent then
+		return
+	end
+	Tween(Panel, 0.05, {Position = UDim2.new(0.5, 8, 0.5, 0)})
+	task.delay(0.06, function()
+		if Panel.Parent then
+			Tween(Panel, 0.05, {Position = UDim2.new(0.5, -8, 0.5, 0)})
+		end
+	end)
+	task.delay(0.12, function()
+		if Panel.Parent then
+			Tween(Panel, 0.05, {Position = UDim2.fromScale(0.5, 0.5)})
+		end
+	end)
+end
+
+function KeySystem:Grant(Key)
+	if self.Granted then
+		return
+	end
+	self.Granted = true
+	self.Busy = false
+	self:SetStatus("Access granted", Color3.fromRGB(90, 220, 145))
+	if self.ActivateButton then
+		self.ActivateButton.Text = "Access granted"
+	end
+	if self.Options.SaveKey ~= false and type(Key) == "string" and Key ~= "" then
+		WriteStoredKey(self.Options.KeyFile, Key)
+	end
+	task.delay(0.4, function()
+		self:Close(function()
+			if type(self.Options.OnSuccess) == "function" then
+				task.spawn(self.Options.OnSuccess, Key)
+			end
+		end)
+	end)
+end
+
+function KeySystem:Fail(Message, Key)
+	self.Busy = false
+	if self.ActivateButton then
+		self.ActivateButton.Text = self.Options.ActivateText
+	end
+	self:SetStatus(Message or "Invalid key", Color3.fromRGB(255, 90, 90))
+	self:Shake()
+	if type(self.Options.OnFail) == "function" then
+		task.spawn(self.Options.OnFail, Key, Message)
+	end
+end
+
+function KeySystem:ResolveUrl(Key)
+	local ApiUrl = tostring(self.Options.ApiUrl or "")
+	local Encoded = UrlEncode(Key)
+	if string.find(ApiUrl, "{key}", 1, true) then
+		return (string.gsub(ApiUrl, "{key}", function()
+			return Encoded
+		end))
+	end
+	local Separator = string.find(ApiUrl, "?", 1, true) and "&" or "?"
+	return ApiUrl .. Separator .. "key=" .. Encoded
+end
+
+function KeySystem:Validate(Key, Callback)
+	local Options = self.Options
+	if type(Options.Validate) == "function" then
+		local Ok, Valid, Message = pcall(Options.Validate, Key)
+		if not Ok then
+			Callback(false, "Validation error")
+			return
+		end
+		if type(Valid) == "table" then
+			Callback(Valid.Valid == true or Valid.valid == true, Valid.Message or Valid.message or (Valid.Valid and "Access granted" or "Invalid key"))
+		else
+			Callback(Valid == true, Message or (Valid and "Access granted" or "Invalid key"))
+		end
+		return
+	end
+
+	if type(Options.ApiUrl) == "string" and Options.ApiUrl ~= "" then
+		local Ok, Body = pcall(function()
+			return game:HttpGet(self:ResolveUrl(Key))
+		end)
+		if not Ok then
+			Callback(false, "Network error")
+			return
+		end
+		local Valid = KeyResponseValid(Body)
+		local Message
+		if type(Options.ParseResponse) == "function" then
+			local ParseOk, ParsedValid, ParsedMessage = pcall(Options.ParseResponse, Body)
+			if ParseOk then
+				Valid = ParsedValid == true
+				Message = ParsedMessage
+			end
+		end
+		Callback(Valid, Message or (Valid and "Access granted" or "Invalid key"))
+		return
+	end
+
+	local Valid = false
+	local Keys = Options.Keys or {}
+	if type(Keys) == "table" then
+		for Index, Value in pairs(Keys) do
+			if type(Index) == "number" then
+				if Value == Key then
+					Valid = true
+				end
+			elseif Index == Key and Value ~= false then
+				Valid = true
+			end
+		end
+	end
+	Callback(Valid, Valid and "Access granted" or "Invalid key")
+end
+
+function KeySystem:Activate()
+	if self.Busy or self.Granted then
+		return
+	end
+	local Key = Trim(self.Input and self.Input.Text or "")
+	if Key == "" then
+		self:SetStatus("Enter a key first", Color3.fromRGB(255, 170, 90))
+		self:Shake()
+		return
+	end
+	self.Busy = true
+	self:SetStatus("Checking key...", self.Theme.TextDark)
+	if self.ActivateButton then
+		self.ActivateButton.Text = "Checking..."
+	end
+	task.spawn(function()
+		self:Validate(Key, function(Valid, Message)
+			if not self.ScreenGui then
+				return
+			end
+			if Valid then
+				self:Grant(Key)
+			else
+				self:Fail(Message or "Invalid key", Key)
+			end
+		end)
+	end)
+end
+
+function KeySystem:CopyKey()
+	local Key = self.Input and self.Input.Text or ""
+	if Key == "" then
+		self:SetStatus("Nothing to copy", Color3.fromRGB(255, 170, 90))
+		return
+	end
+	local Ok = pcall(function()
+		if type(setclipboard) == "function" then
+			setclipboard(Key)
+		end
+	end)
+	if Ok then
+		self:SetStatus("Key copied", self.Theme.Accent)
+	else
+		self:SetStatus("Clipboard unavailable", Color3.fromRGB(255, 90, 90))
+	end
+end
+
+function KeySystem:CopyGetKey()
+	local Url = self.Options.GetKeyUrl or ""
+	if Url == "" then
+		return
+	end
+	local Ok = pcall(function()
+		if type(setclipboard) == "function" then
+			setclipboard(Url)
+		end
+	end)
+	if Ok then
+		self:SetStatus("Get-key link copied", self.Theme.Accent)
+	else
+		self:SetStatus("Clipboard unavailable", Color3.fromRGB(255, 90, 90))
+	end
+end
+
+function KeySystem:AutoCheck()
+	if self.Options.SaveKey == false then
+		return
+	end
+	local Saved = ReadStoredKey(self.Options.KeyFile)
+	if not Saved then
+		return
+	end
+	Saved = Trim(Saved)
+	if Saved == "" then
+		return
+	end
+	if self.Input then
+		self.Input.Text = Saved
+	end
+	self:SetStatus("Checking saved key...", self.Theme.TextDark)
+	self:Activate()
+end
+
+function KeySystem:Show()
+	if not self.ScreenGui then
+		return
+	end
+	AddKeyBlur()
+	self.ScreenGui.Enabled = true
+	if self.Panel then
+		self.Panel.GroupTransparency = 1
+		Tween(self.Panel, 0.28, {GroupTransparency = 0})
+	end
+	if self.PanelScale then
+		self.PanelScale.Scale = 0.94
+		Tween(self.PanelScale, 0.28, {Scale = 1})
+	end
+end
+
+function KeySystem:Close(Callback)
+	if not self.ScreenGui then
+		if Callback then
+			Callback()
+		end
+		return
+	end
+	if self.Panel then
+		Tween(self.Panel, 0.24, {GroupTransparency = 1})
+	end
+	if self.PanelScale then
+		Tween(self.PanelScale, 0.24, {Scale = 0.94})
+	end
+	if self.Overlay then
+		Tween(self.Overlay, 0.24, {BackgroundTransparency = 1})
+	end
+	local ScreenGui = self.ScreenGui
+	task.delay(0.26, function()
+		RemoveKeyBlur()
+		if ScreenGui and ScreenGui.Parent then
+			ScreenGui:Destroy()
+		end
+		if self.ScreenGui == ScreenGui then
+			self.ScreenGui = nil
+		end
+		if self.Library and self.Library._KeySystem == self then
+			self.Library._KeySystem = nil
+		end
+		if Callback then
+			Callback()
+		end
+	end)
+end
+
+function KeySystem:Destroy()
+	RemoveKeyBlur()
+	if self.ScreenGui then
+		pcall(function()
+			self.ScreenGui:Destroy()
+		end)
+		self.ScreenGui = nil
+	end
+	if self.Library and self.Library._KeySystem == self then
+		self.Library._KeySystem = nil
+	end
+	self.Panel = nil
+	self.Overlay = nil
+	self.Input = nil
+	self.Status = nil
+	self.ActivateButton = nil
+end
+
+function Library:CreateKeySystem(Options)
+	if self._KeySystem then
+		pcall(function()
+			self._KeySystem:Destroy()
+		end)
+	end
+	self._KeySystem = KeySystem.new(self, Options)
+	return self._KeySystem
+end
+
+function Library:KeySystem(Options)
+	return self:CreateKeySystem(Options)
+end
+
+function Library:EnsureFloatingLayer()
+	if self.FloatingSpritesGui and self.FloatingSpritesGui.Parent then
+		return self.FloatingSpritesGui
+	end
+	local Layer = New("ScreenGui", {
+		Name = "MoonLightFloatingSprites",
+		DisplayOrder = 1001,
+		IgnoreGuiInset = true,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Global,
+	})
+	pcall(function()
+		Layer.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+	end)
+	if not Layer.Parent then
+		Layer.Parent = LocalPlayer:WaitForChild("PlayerGui")
+	end
+	self.FloatingSpritesGui = Layer
+	self._FloatingSprites = self._FloatingSprites or {}
+	return Layer
+end
+
+function Library:AddFloatingSprite(Info)
+	Info = Info or {}
+	local Layer = Info.Parent or self:EnsureFloatingLayer()
+	local ImageObject = New("ImageLabel", {
+		Parent = Layer,
+		AnchorPoint = Info.AnchorPoint or Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		ClipsDescendants = false,
+		Image = ResolveImage(Info.Image or Info.Url or "", {
+			FileName = Info.FileName or Info.Name,
+			Folder = Info.Folder,
+			ForceRedownload = Info.ForceRedownload,
+		}),
+		ImageColor3 = Info.Color or Color3.fromRGB(255, 255, 255),
+		ImageTransparency = Info.Transparency or 0,
+		Position = Info.Position or UDim2.new(0.5, 0, 0, 96),
+		ScaleType = Info.ScaleType or Enum.ScaleType.Fit,
+		Size = Info.Size or UDim2.fromOffset(96, 96),
+		Visible = Info.Visible ~= false,
+		ZIndex = tonumber(Info.ZIndex) or 50000,
+	})
+	local Sprite = {
+		Image = Info.Image or Info.Url or "",
+		ImageObject = ImageObject,
+		Visible = Info.Visible ~= false,
+		Playing = Info.Playing ~= false,
+		Type = "FloatingSprite",
+	}
+	function Sprite:Play()
+		self.Playing = true
+		Library:AnimateSprite(ImageObject, {
+			Frames = Info.Frames,
+			FrameSize = Info.FrameSize,
+			FrameCount = Info.FrameCount,
+			Columns = Info.Columns,
+			Fps = Info.Fps or Info.FPS,
+			Loop = Info.Loop,
+		})
+	end
+	function Sprite:Stop()
+		self.Playing = false
+		Library:StopSprite(ImageObject)
+	end
+	function Sprite:SetImage(NewImage)
+		self.Image = NewImage
+		ImageObject.Image = ResolveImage(NewImage, {FileName = Info.FileName, Folder = Info.Folder})
+		if self.Playing then
+			self:Play()
+		end
+	end
+	function Sprite:SetVisible(Visible)
+		self.Visible = Visible ~= false
+		ImageObject.Visible = self.Visible
+	end
+	function Sprite:SetPosition(Position)
+		ImageObject.Position = Position
+	end
+	function Sprite:SetSize(Size)
+		ImageObject.Size = Size
+	end
+	function Sprite:SetZIndex(ZIndex)
+		ImageObject.ZIndex = tonumber(ZIndex) or ImageObject.ZIndex
+	end
+	function Sprite:SetParent(Parent)
+		ImageObject.Parent = Parent
+	end
+	function Sprite:BringToFront()
+		if Library.FloatingSpritesGui then
+			Library.FloatingSpritesGui.DisplayOrder = math.max(Library.FloatingSpritesGui.DisplayOrder, 1001)
+		end
+		ImageObject.ZIndex = math.max(ImageObject.ZIndex, 50000)
+	end
+	function Sprite:Destroy()
+		self:Stop()
+		ImageObject:Destroy()
+	end
+	self._FloatingSprites = self._FloatingSprites or {}
+	table.insert(self._FloatingSprites, Sprite)
+	if Sprite.Playing then
+		Sprite:Play()
+	end
+	Sprite:BringToFront()
+	return Sprite
+end
+
+function Library:ClearFloatingSprites()
+	for _, Sprite in ipairs(self._FloatingSprites or {}) do
+		pcall(function()
+			Sprite:Destroy()
+		end)
+	end
+	self._FloatingSprites = {}
+end
+
 function Library:Notify(Info)
 	Info = Info or {}
 	local Container = self._NotifyGui
@@ -505,10 +1439,19 @@ function Library:Notify(Info)
 		return nil
 	end
 
-	local IsObsidian = self.Style == STYLE_OBSIDIAN
+	local IsObsidian = self.Style == ObsidianStyle
+	local Variant = Info.Type or Info.Variant or "Info"
+	local VariantColors = {
+		Info = self.Theme.Accent,
+		Success = Color3.fromRGB(90, 220, 145),
+		Warning = Color3.fromRGB(255, 180, 80),
+		Error = Color3.fromRGB(255, 90, 90),
+		Loading = self.Theme.Accent,
+	}
+	local Accent = ResolveColor(Info.AccentColor, VariantColors[Variant] or self.Theme.Accent)
 	local Duration = tonumber(Info.Duration) or 4
-	if Duration <= 0 then
-		Duration = 4
+	if Duration < 0 then
+		Duration = 0
 	end
 
 	self._NotifyId = (self._NotifyId or 0) + 1
@@ -517,7 +1460,7 @@ function Library:Notify(Info)
 	local Card = New("CanvasGroup", {
 		Parent = Container,
 		BackgroundColor3 = self.Theme.Background,
-		BackgroundTransparency = IsObsidian and 0.05 or 0.25,
+		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -532,6 +1475,14 @@ function Library:Notify(Info)
 	})
 	self:AddThemeObject(Card, {BackgroundColor3 = "Background"})
 	self:AddThemeObject(Card:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
+
+	local AccentBar = New("Frame", {
+		Parent = Card,
+		BackgroundColor3 = Accent,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 2),
+		LayoutOrder = 0,
+	}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
 
 	local Body = New("Frame", {
 		Parent = Card,
@@ -551,7 +1502,7 @@ function Library:Notify(Info)
 	})
 
 	if Info.Icon ~= false then
-		CreateIcon(TitleRow, Info.Icon or "bell", 13, self.Theme.Accent)
+		CreateIcon(TitleRow, Info.Icon or (Variant == "Success" and "check-circle" or Variant == "Error" and "x-circle" or Variant == "Warning" and "alert-triangle" or "bell"), 13, Accent)
 	end
 
 	local TextOffset = 0
@@ -569,14 +1520,15 @@ function Library:Notify(Info)
 		Size = UDim2.new(1, -(TextOffset + 16), 1, 0),
 		Font = Enum.Font.GothamBold,
 		TextSize = 12,
-		Text = Info.Title or "Notification",
+		Text = Info.Title or Variant,
 		TextColor3 = self.Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
 	self:AddThemeObject(TitleLabel, {TextColor3 = "Text"})
 
-	if Info.Content and Info.Content ~= "" then
+	local ContentText = Info.Content or Info.Description or ""
+	if ContentText ~= "" then
 		local ContentLabel = New("TextLabel", {
 			Parent = Body,
 			BackgroundTransparency = 1,
@@ -585,12 +1537,48 @@ function Library:Notify(Info)
 			LayoutOrder = 2,
 			Font = Enum.Font.Gotham,
 			TextSize = 11,
-			Text = Info.Content,
+			Text = ContentText,
 			TextColor3 = self.Theme.TextDark,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
 		})
 		self:AddThemeObject(ContentLabel, {TextColor3 = "TextDark"})
+	end
+
+	local Actions = Info.Actions
+	if type(Actions) == "table" and #Actions > 0 then
+		local ActionRow = New("Frame", {
+			Parent = Body,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+			LayoutOrder = 3,
+		}, {New("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder})})
+		for Index, Action in ipairs(Actions) do
+			if type(Action) == "table" then
+				local ActionButton = New("TextButton", {
+					Parent = ActionRow,
+					BackgroundColor3 = Action.AccentColor or Accent,
+					BackgroundTransparency = 0.75,
+					BorderSizePixel = 0,
+					Size = UDim2.fromOffset(math.clamp(tonumber(Action.Width) or 78, 48, 160), 22),
+					Font = Enum.Font.GothamBold,
+					TextSize = 11,
+					Text = tostring(Action.Text or Action.Title or "Action"),
+					TextColor3 = Action.TextColor or Accent,
+					AutoButtonColor = false,
+					LayoutOrder = Index,
+					ZIndex = 4,
+				}, {
+					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
+					New("UIStroke", {Color = Action.AccentColor or Accent, Thickness = 1, Transparency = 0.45}),
+				})
+				ActionButton.MouseButton1Click:Connect(function()
+					if type(Action.Callback) == "function" then
+						task.spawn(Action.Callback)
+					end
+				end)
+			end
+		end
 	end
 
 	local Closed = false
@@ -613,46 +1601,66 @@ function Library:Notify(Info)
 		end)
 	end
 
-	local CloseBtn = New("TextButton", {
-		Parent = TitleRow,
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 0),
-		Size = UDim2.fromOffset(15, 15),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.Gotham,
-		TextSize = 12,
-		Text = "×",
-		TextColor3 = self.Theme.TextDark,
-	})
-	CloseBtn.MouseEnter:Connect(function() Tween(CloseBtn, 0.12, {TextColor3 = self.Theme.Accent}) end)
-	CloseBtn.MouseLeave:Connect(function() Tween(CloseBtn, 0.12, {TextColor3 = self.Theme.TextDark}) end)
-	CloseBtn.MouseButton1Click:Connect(Close)
+	if Info.CloseButton ~= false then
+		local CloseBtn = New("TextButton", {
+			Parent = TitleRow,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			Size = UDim2.fromOffset(15, 15),
+			BackgroundTransparency = 1,
+			Font = Enum.Font.Gotham,
+			TextSize = 12,
+			Text = "×",
+			TextColor3 = self.Theme.TextDark,
+		})
+		CloseBtn.MouseEnter:Connect(function() Tween(CloseBtn, 0.12, {TextColor3 = Accent}) end)
+		CloseBtn.MouseLeave:Connect(function() Tween(CloseBtn, 0.12, {TextColor3 = self.Theme.TextDark}) end)
+		CloseBtn.MouseButton1Click:Connect(Close)
+	end
 
-	local TrackBar = New("Frame", {
-		Parent = Card,
-		Name = "ProgressBar",
-		BackgroundColor3 = self.Theme.Inline,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 2),
-		LayoutOrder = 2,
-	}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+	if Info.Dismissible == true then
+		Card.InputBegan:Connect(function(Input)
+			if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+				Close()
+			end
+		end)
+	end
 
-	local Progress = New("Frame", {
-		Parent = TrackBar,
-		BackgroundColor3 = self.Theme.Accent,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-	}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+	local ProgressInfo = Info.Progress
+	local ShowProgress = ProgressInfo ~= false
+	if ShowProgress then
+		local TrackBar = New("Frame", {
+			Parent = Card,
+			Name = "ProgressBar",
+			BackgroundColor3 = self.Theme.Inline,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 2),
+			LayoutOrder = 2,
+		}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+		local Progress = New("Frame", {
+			Parent = TrackBar,
+			BackgroundColor3 = Accent,
+			BorderSizePixel = 0,
+			Size = UDim2.fromScale(1, 1),
+		}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+		if type(ProgressInfo) == "number" then
+			Progress.Size = UDim2.fromScale(math.clamp(ProgressInfo, 0, 1), 1)
+		elseif type(ProgressInfo) == "table" and tonumber(ProgressInfo.Value) then
+			Progress.Size = UDim2.fromScale(math.clamp(tonumber(ProgressInfo.Value), 0, 1), 1)
+		elseif Duration > 0 then
+			ProgressTween = TweenService:Create(
+				Progress,
+				TweenInfo.new(Duration, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut),
+				{Size = UDim2.fromScale(0, 1)}
+			)
+			ProgressTween:Play()
+		end
+	end
 
 	Tween(Card, 0.28, {GroupTransparency = 0, Position = UDim2.fromOffset(0, 0)})
-	ProgressTween = TweenService:Create(
-		Progress,
-		TweenInfo.new(Duration, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut),
-		{Size = UDim2.fromScale(0, 1)}
-	)
-	ProgressTween:Play()
-
-	task.delay(Duration, Close)
+	if Duration > 0 then
+		task.delay(Duration, Close)
+	end
 
 	return {Close = Close, Card = Card}
 end
@@ -800,7 +1808,7 @@ function Library:CreateWindow(Options)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = MainSize,
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = IsObsidian and 0 or 0.55,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		Visible = false,
 		ClipsDescendants = true,
@@ -808,22 +1816,22 @@ function Library:CreateWindow(Options)
 		Text = IsObsidian and "" or nil,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, M.Corner)}),
-		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = IsObsidian and 0 or 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 	})
 	self:AddThemeObject(Main, {BackgroundColor3 = "Background"})
 	self:AddThemeObject(Main:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
-	if not IsObsidian then
-		New("UIGradient", {
-			Parent = Main,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.92),
-				NumberSequenceKeypoint.new(0.4, 1),
-				NumberSequenceKeypoint.new(1, 0.9),
-			}),
-			Rotation = 90,
-		})
-	end
+	local MainGradient = New("UIGradient", {
+		Parent = Main,
+		Color = Theme.GradientColorSequence,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.92),
+			NumberSequenceKeypoint.new(0.4, 1),
+			NumberSequenceKeypoint.new(1, 0.9),
+		}),
+		Rotation = Theme.GradientRotation,
+	})
+	self:AddThemeObject(MainGradient, {Color = "GradientColorSequence", Rotation = "GradientRotation"})
 
 	local BackgroundImageLabel = New("ImageLabel", {
 		Name = "BackgroundImage",
@@ -1042,7 +2050,7 @@ function Library:CreateWindow(Options)
 		PageContainer = New("Frame", {
 			Parent = Main,
 			BackgroundColor3 = Theme.PageBackground,
-			BackgroundTransparency = 0,
+			BackgroundTransparency = 0.15,
 			Position = UDim2.fromOffset(SidebarWidth + 1, TopbarHeight + 1),
 			Size = UDim2.new(1, -(SidebarWidth + 1), 1, -(TopbarHeight + 2 + M.FooterHeight)),
 			ZIndex = 2,
@@ -1057,7 +2065,7 @@ function Library:CreateWindow(Options)
 			Position = UDim2.new(0, 0, 1, 0),
 			Size = UDim2.new(1, 0, 0, M.FooterHeight),
 			BackgroundColor3 = Theme.PageBackground,
-			BackgroundTransparency = 0,
+			BackgroundTransparency = 0.15,
 			BorderSizePixel = 0,
 			ZIndex = 2,
 		})
@@ -1222,30 +2230,180 @@ function Library:CreateWindow(Options)
 		end
 	end
 
-	local MobileButton
-	if IsMobile then
-		MobileButton = New("TextButton", {
-			Name = "MobileToggle",
-			Parent = ScreenGui,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.new(1, -50, 1, -110),
-			Size = UDim2.fromOffset(56, 56),
+	local function CreateDynamicIslandToggle()
+		local IslandGui = New("ScreenGui", {
+			Name = "MoonLightDynamicIsland",
+			DisplayOrder = 1003,
+			IgnoreGuiInset = true,
+			ResetOnSpawn = false,
+			ZIndexBehavior = Enum.ZIndexBehavior.Global,
+		})
+		pcall(function()
+			IslandGui.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		end)
+		if not IslandGui.Parent then
+			IslandGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+		end
+
+		local Button = New("TextButton", {
+			Parent = IslandGui,
+			Name = "DynamicIsland",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 12),
+			Size = UDim2.fromOffset(132, 34),
 			BackgroundColor3 = Theme.Background,
-			BackgroundTransparency = 0.25,
+			BackgroundTransparency = 0.08,
 			BorderSizePixel = 0,
-			Text = "Close",
-			Font = M.FontBold,
-			TextSize = 12,
-			TextColor3 = Color3.fromRGB(255, 255, 255),
+			Text = "",
 			AutoButtonColor = false,
-			ZIndex = 95,
+			ClipsDescendants = true,
+			ZIndex = 1,
 		}, {
 			New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-			New("UIStroke", {Color = Theme.Accent, Thickness = 1, Transparency = 0.3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+			New("UIStroke", {Color = Theme.Outline, Thickness = 1.3, Transparency = 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+			New("UIGradient", {
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.55),
+					NumberSequenceKeypoint.new(0.5, 0.82),
+					NumberSequenceKeypoint.new(1, 0.55),
+				}),
+				Rotation = 20,
+			}),
 		})
-		self:AddThemeObject(MobileButton, {BackgroundColor3 = "Background"})
-		MakeDraggable(MobileButton, MobileButton, nil)
+
+		local Dot = New("Frame", {
+			Parent = Button,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 12, 0.5, 0),
+			Size = UDim2.fromOffset(18, 18),
+			BackgroundColor3 = Theme.Accent,
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+		New("Frame", {
+			Parent = Dot,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(7, 7),
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BorderSizePixel = 0,
+			ZIndex = 3,
+		}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+
+		local TitleLabel = New("TextLabel", {
+			Parent = Button,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(38, 0),
+			Size = UDim2.new(1, -86, 1, 0),
+			Font = M.FontBold,
+			TextSize = 11,
+			Text = "MoonLight",
+			TextColor3 = Theme.Text,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			ZIndex = 2,
+		})
+
+		local StateLabel = New("TextLabel", {
+			Parent = Button,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -12, 0.5, 0),
+			Size = UDim2.fromOffset(40, 16),
+			BackgroundTransparency = 1,
+			Font = M.FontBold,
+			TextSize = 9,
+			Text = "OPEN",
+			TextColor3 = Theme.Accent,
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 2,
+		})
+
+		local Island = {Gui = IslandGui, Button = Button, TitleLabel = TitleLabel, StateLabel = StateLabel}
+		local IdleToken = 0
+		local Expanded = true
+		local function Expand()
+			Expanded = true
+			IdleToken = IdleToken + 1
+			Button.Visible = true
+			Tween(Button, 0.24, {Size = UDim2.fromOffset(132, 34)})
+			TitleLabel.Visible = true
+			Tween(TitleLabel, 0.2, {TextTransparency = 0})
+			StateLabel.Visible = true
+			Tween(StateLabel, 0.2, {TextTransparency = 0})
+		end
+		local function ScheduleIdle()
+			IdleToken = IdleToken + 1
+			local Token = IdleToken
+			task.delay(2.5, function()
+				if Token == IdleToken and Button.Parent and Expanded then
+					Expanded = false
+					Tween(Button, 0.3, {Size = UDim2.fromOffset(78, 28)})
+					Tween(TitleLabel, 0.2, {TextTransparency = 1})
+					Tween(StateLabel, 0.2, {TextTransparency = 1})
+				end
+			end)
+		end
+		function Island:SetOpen(Open)
+			Open = Open == true
+			StateLabel.Text = Open and "CLOSE" or "OPEN"
+			StateLabel.TextColor3 = Open and Theme.AccentDark or Theme.Accent
+			Expand()
+			ScheduleIdle()
+		end
+		function Island:SetVisible(Visible)
+			Visible = Visible ~= false
+			IslandGui.Enabled = Visible
+			Button.Visible = Visible
+		end
+		function Island:SetText(Text)
+			TitleLabel.Text = tostring(Text or "MoonLight")
+		end
+		function Island:SetAsset(Asset)
+			if type(Asset) == "string" and Asset ~= "" then
+				if IsHttpUrl(Asset) then
+					Asset = Library:DownloadSprite(Asset, {FileName = "island_icon"})
+				end
+				local Icon = CreateIcon(Button, "moon", 14, Theme.Accent, 4)
+				if Icon then
+					Icon.AnchorPoint = Vector2.new(0, 0.5)
+					Icon.Position = UDim2.new(0, 12, 0.5, 0)
+					Icon.Image = Asset
+					Dot.Visible = false
+					TitleLabel.Position = UDim2.fromOffset(34, 0)
+				end
+			end
+		end
+		function Island:Expand()
+			Expand()
+		end
+		function Island:ScheduleIdle()
+			ScheduleIdle()
+		end
+		function Island:Destroy()
+			if IslandGui.Parent then
+				IslandGui:Destroy()
+			end
+		end
+
+		Button.MouseEnter:Connect(function()
+			Expand()
+		end)
+		Button.MouseButton1Click:Connect(function()
+			Expand()
+			ScheduleIdle()
+		end)
+		Island:SetOpen(Library.Open)
+		return Island
+	end
+
+	local MobileButton
+	local DynamicIsland
+	if IsMobile then
+		DynamicIsland = CreateDynamicIslandToggle()
+		MobileButton = DynamicIsland.Button
 		self._MobileButton = MobileButton
+		self._DynamicIsland = DynamicIsland
 	end
 
 	CloseBtn.MouseButton1Click:Connect(function()
@@ -1256,7 +2414,7 @@ function Library:CreateWindow(Options)
 
 	local Loader = New("Frame", {
 		Parent = ScreenGui,
-		BackgroundColor3 = IsObsidian and Color3.fromRGB(10, 10, 10) or Color3.fromRGB(5, 5, 9),
+		BackgroundColor3 = Color3.fromRGB(5, 5, 9),
 		BackgroundTransparency = 0.05,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 100,
@@ -1374,6 +2532,24 @@ function Library:CreateWindow(Options)
 		Library:Toggle()
 	end
 
+	function Window:SetDynamicIslandVisible(Visible)
+		if Library._DynamicIsland then
+			Library._DynamicIsland:SetVisible(Visible ~= false)
+		end
+	end
+
+	function Window:SetDynamicIslandText(Text, Subtitle)
+		if Library._DynamicIsland then
+			Library._DynamicIsland:SetText(Text or Subtitle)
+		end
+	end
+
+	function Window:SetDynamicIslandAsset(Asset)
+		if Library._DynamicIsland then
+			Library._DynamicIsland:SetAsset(Asset)
+		end
+	end
+
 	function Window:Notify(NotifyInfo)
 		return Library:Notify(NotifyInfo)
 	end
@@ -1417,6 +2593,12 @@ function Library:CreateWindow(Options)
 		Library._NotifyGui = nil
 		Library._MobileButton = nil
 		Library._RefreshBackground = nil
+		if Library._DynamicIsland then
+			pcall(function()
+				Library._DynamicIsland:Destroy()
+			end)
+			Library._DynamicIsland = nil
+		end
 		if Library._Window == Window then
 			Library._Window = nil
 		end
@@ -1427,17 +2609,19 @@ function Library:CreateWindow(Options)
 			return
 		end
 		Library.Open = not Library.Open
-		if MobileButton then
+		if Library._DynamicIsland then
+			Library._DynamicIsland:SetOpen(Library.Open)
+		elseif MobileButton then
 			MobileButton.Text = Library.Open and "Close" or "Open"
 		end
 		if Library.Open then
 			Library:SetBlur(true)
 			Main.Visible = true
-			Tween(Main, 0.24, {BackgroundTransparency = IsObsidian and 0 or 0.3})
+			Tween(Main, 0.24, {BackgroundTransparency = 0.3})
 			Tween(MainScale, 0.24, {Scale = M.Scale})
 		else
 			Library:SetBlur(false)
-			Tween(Main, 0.2, {BackgroundTransparency = IsObsidian and 0.15 or 0.6})
+			Tween(Main, 0.2, {BackgroundTransparency = 0.6})
 			local T = Tween(MainScale, 0.2, {Scale = M.Scale * 0.96})
 			T.Completed:Connect(function()
 				if not Library.Open then
@@ -1447,7 +2631,9 @@ function Library:CreateWindow(Options)
 		end
 	end
 
-	function Window:CreateTab(Name, Icon)
+	function Window:CreateTab(Name, Icon, TabOptions)
+		TabOptions = TabOptions or {}
+		local Hidden = TabOptions.Hidden == true
 		TabCount = TabCount + 1
 		local Order = TabCount
 
@@ -1471,6 +2657,9 @@ function Library:CreateWindow(Options)
 				AutoButtonColor = false,
 				ZIndex = 2,
 			}, {New("UICorner", {CornerRadius = UDim.new(0, 0)})})
+			if Hidden then
+				TabButton.Parent = nil
+			end
 			self:AddThemeObject(TabButton, {BackgroundColor3 = "Inline"})
 
 			if Icon and type(Icon) == "string" then
@@ -1543,6 +2732,9 @@ function Library:CreateWindow(Options)
 				AutoButtonColor = false,
 				ZIndex = 2,
 			}, {New("UICorner", {CornerRadius = UDim.new(0, 7)})})
+			if Hidden then
+				TabButton.Parent = nil
+			end
 
 			Indicator = New("Frame", {
 				Parent = TabButton,
@@ -1604,6 +2796,10 @@ function Library:CreateWindow(Options)
 			Left = TabLeft,
 			Right = TabRight,
 			Groups = {},
+			Cards = {},
+			Name = Name,
+			Description = TabOptions.Description,
+			Hidden = Hidden,
 		}
 		setmetatable(Tab, {__index = Library})
 
@@ -1639,7 +2835,7 @@ function Library:CreateWindow(Options)
 				TabPage.CanvasPosition = Vector2.new(0, 0)
 			end
 			if IsObsidian then
-				Tween(TabButton, 0.18, {BackgroundTransparency = 0})
+				Tween(TabButton, 0.18, {BackgroundTransparency = 0.35})
 				Tween(TabLabel, 0.18, {TextTransparency = 0})
 				if TabIcon then
 					Tween(TabIcon, 0.18, {ImageTransparency = 0, ImageColor3 = Theme.Accent})
@@ -1724,7 +2920,7 @@ function Library:CreateWindow(Options)
 				GroupFrame = New("Frame", {
 					Parent = ParentColumn,
 					BackgroundColor3 = Theme.Background,
-					BackgroundTransparency = 0,
+					BackgroundTransparency = 0.45,
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, 0, 0, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
@@ -1737,7 +2933,11 @@ function Library:CreateWindow(Options)
 					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0)}),
 				})
 				self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background"})
-				self:AddThemeObject(GroupFrame:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
+				local GroupStroke = GroupFrame:FindFirstChildWhichIsA("UIStroke")
+				if GroupStroke then
+					GroupStroke.Transparency = 0.4
+				end
+				self:AddThemeObject(GroupStroke, {Color = "Outline"})
 
 				local Header = New("Frame", {
 					Parent = GroupFrame,
@@ -1820,7 +3020,11 @@ function Library:CreateWindow(Options)
 					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, IsMobile and 8 or 6)}),
 				})
 				self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background"})
-				self:AddThemeObject(GroupFrame:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
+				local GroupStroke = GroupFrame:FindFirstChildWhichIsA("UIStroke")
+				if GroupStroke then
+					GroupStroke.Transparency = 0.4
+				end
+				self:AddThemeObject(GroupStroke, {Color = "Outline"})
 
 				GroupTitle = New("TextLabel", {
 					Parent = GroupFrame,
@@ -2341,6 +3545,9 @@ function Library:CreateWindow(Options)
 
 			function Group:AddDropdown(Info)
 				Info = Info or {}
+				if Info.CardDropdown == true then
+					return Group:AddCardDropdown(Info)
+				end
 				local Text = Info.Text or "Dropdown"
 				local Values = Info.Values or {}
 				local Multi = Info.Multi and true or false
@@ -2686,6 +3893,322 @@ function Library:CreateWindow(Options)
 				BuildItems()
 				RenderChecks()
 				SelectedLabel.Text = GetDisplayText()
+				self:RegisterFlag(Flag, DropdownObj)
+				return DropdownObj
+			end
+
+			function Group:AddCardDropdown(Info)
+				Info = Info or {}
+				local Text = Info.Text or "Select card"
+				local Cards = Info.Cards or {}
+				local Values = Info.Values or {}
+				if #Values == 0 then
+					for _, Card in ipairs(Cards) do
+						local CardValue = Card.Value or Card.Name or Card.Title
+						if CardValue ~= nil then
+							table.insert(Values, CardValue)
+						end
+					end
+				end
+				local Value = Info.Default
+				local Flag = Info.Flag or Text
+				local Callback = Info.Callback or function() end
+				local MaxVisible = Info.MaxVisible or 4
+				local CardHeight = tonumber(Info.CardHeight) or 70
+				local BarHeight = tonumber(Info.CardBarHeight) or 28
+				local CardMap = {}
+				for _, Card in ipairs(Cards) do
+					local CardValue = Card.Value or Card.Name or Card.Title
+					if CardValue ~= nil then
+						CardMap[CardValue] = Card
+					end
+				end
+
+				local Root = New("Frame", {
+					Parent = Container,
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 0, M.RowHeight),
+					LayoutOrder = NextOrder(),
+					ClipsDescendants = true,
+					ZIndex = 4,
+				})
+
+				local Row = CreateRow(IsObsidian and 21 or M.RowHeight)
+				Row.Parent = Root
+				Row.ZIndex = 5
+				CreateLabel(Row, Text, -(IsObsidian and 156 or 190))
+
+				local Box = New("TextButton", {
+					Parent = Row,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
+					Size = UDim2.fromOffset(IsObsidian and 150 or 184, IsObsidian and 19 or M.RowHeight - 8),
+					BackgroundColor3 = Theme.Inline,
+					BorderSizePixel = 0,
+					Text = "",
+					AutoButtonColor = false,
+					ZIndex = 5,
+				}, {
+					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 6)}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+				})
+				local SelectedLabel = New("TextLabel", {
+					Parent = Box,
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(8, 0),
+					Size = UDim2.new(1, -28, 1, 0),
+					Font = M.Font,
+					TextSize = IsObsidian and 12 or M.SmallFont,
+					Text = "",
+					TextColor3 = Theme.Text,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 6,
+				})
+				local Arrow = New("TextLabel", {
+					Parent = Box,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(14, 14),
+					BackgroundTransparency = 1,
+					Font = M.FontBold,
+					TextSize = 12,
+					Text = "›",
+					TextColor3 = Theme.TextDark,
+					ZIndex = 6,
+				})
+				Arrow.Rotation = 90
+
+				local PopupHeight = CardHeight + 8
+				local Popup = New("Frame", {
+					Parent = Root,
+					Position = UDim2.new(0, 0, 0, M.RowHeight + 5),
+					Size = UDim2.new(1, 0, 0, PopupHeight),
+					BackgroundColor3 = Theme.Inline,
+					BackgroundTransparency = 0.05,
+					BorderSizePixel = 0,
+					Visible = false,
+					ZIndex = 10,
+				}, {
+					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 8)}),
+					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
+					New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
+				})
+				local Scroll = New("ScrollingFrame", {
+					Parent = Popup,
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Size = UDim2.fromScale(1, 1),
+					CanvasSize = UDim2.new(0, 0, 0, 0),
+					AutomaticCanvasSize = Enum.AutomaticSize.Y,
+					ScrollBarThickness = 2,
+					ScrollBarImageColor3 = Theme.Accent,
+					ScrollingDirection = Enum.ScrollingDirection.Y,
+					ZIndex = 11,
+				})
+				local ItemHolder = New("Frame", {
+					Parent = Scroll,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					ZIndex = 12,
+				}, {New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4)})})
+
+				local Open = false
+				local ItemRefs = {}
+				local function GetCard(CardValue)
+					return CardMap[CardValue] or {Title = tostring(CardValue)}
+				end
+				local function GetDisplayText()
+					local Card = Value ~= nil and GetCard(Value) or nil
+					if Card then
+						return tostring(Card.Title or Card.Value or Value)
+					end
+					return "Select..."
+				end
+				local function RenderChecks()
+					for _, Ref in ipairs(ItemRefs) do
+						local Selected = Value == Ref.Value
+						Tween(Ref.Check, 0.12, {TextTransparency = Selected and 0 or 1})
+						Tween(Ref.Stroke, 0.12, {Color = Selected and Library.Theme.Accent or ResolveColor(Ref.Card.StrokeColor, Library.Theme.Outline), Transparency = Selected and 0 or (Ref.Card.StrokeTransparency or 0.35)})
+					end
+					SelectedLabel.Text = GetDisplayText()
+				end
+				local DropdownObj = {Type = "CardDropdown", Value = Value}
+				local function SetOpen(State)
+					Open = State
+					Tween(Arrow, 0.18, {Rotation = Open and 270 or 90})
+					if Open then
+						Popup.Visible = true
+						Tween(Root, 0.2, {Size = UDim2.new(1, 0, 0, M.RowHeight + 5 + PopupHeight)})
+					else
+						Tween(Root, 0.2, {Size = UDim2.new(1, 0, 0, M.RowHeight)}).Completed:Connect(function()
+							if not Open then
+								Popup.Visible = false
+							end
+						end)
+					end
+				end
+				local function ComputeHeight()
+					PopupHeight = math.clamp(#Values, 1, MaxVisible) * (CardHeight + 4) + 8
+				end
+				local function BuildItems()
+					for _, Child in ipairs(ItemHolder:GetChildren()) do
+						if Child:IsA("GuiObject") then
+							Child:Destroy()
+						end
+					end
+					ItemRefs = {}
+					for Index, CardValue in ipairs(Values) do
+						local Card = GetCard(CardValue)
+						local Item = New("TextButton", {
+							Parent = ItemHolder,
+							BackgroundColor3 = ResolveColor(Card.PreviewColor or Card.Color, Library.Theme.Inline),
+							BackgroundTransparency = 0.08,
+							BorderSizePixel = 0,
+							ClipsDescendants = true,
+							Size = UDim2.new(1, 0, 0, CardHeight),
+							LayoutOrder = Index,
+							Text = "",
+							AutoButtonColor = false,
+							ZIndex = 12,
+						}, {
+							New("UICorner", {CornerRadius = UDim.new(0, 5)}),
+							New("UIStroke", {
+								Color = ResolveColor(Card.StrokeColor, Library.Theme.Outline),
+								Thickness = Card.StrokeThickness or 1,
+								Transparency = Card.StrokeTransparency or 0.35,
+							}),
+						})
+						if typeof(Card.Gradient) == "table" then
+							AddGradientTo(Item, Card.Gradient)
+						elseif typeof(Card.GradientColorSequence) == "ColorSequence" then
+							AddGradientTo(Item, {
+								Color = Card.GradientColorSequence,
+								Rotation = Card.GradientRotation,
+								Transparency = Card.GradientTransparency,
+							})
+						end
+						if Card.Thumbnail and tostring(Card.Thumbnail) ~= "" then
+							New("ImageLabel", {
+								Parent = Item,
+								BackgroundTransparency = 1,
+								Image = ResolveImage(Card.Thumbnail, {FileName = Card.FileName}),
+								ImageTransparency = Card.ThumbnailTransparency or 0.15,
+								ScaleType = Enum.ScaleType.Crop,
+								Size = UDim2.new(1, 0, 0, math.max(0, CardHeight - BarHeight + 6)),
+								ZIndex = 13,
+							})
+						end
+						local Bar = New("Frame", {
+							Parent = Item,
+							AnchorPoint = Vector2.new(0, 1),
+							BackgroundColor3 = ResolveColor(Card.BottomBarColor, Library.Theme.Background),
+							BackgroundTransparency = Card.BottomBarTransparency or 0.25,
+							BorderSizePixel = 0,
+							Position = UDim2.fromScale(0, 1),
+							Size = UDim2.new(1, 0, 0, BarHeight),
+							ZIndex = 14,
+						})
+						local Icon = CreateIcon(Bar, Card.Icon or "layout-grid", 14, Library.Theme.Accent, 15)
+						local TextOffset = Icon and 26 or 8
+						New("TextLabel", {
+							Parent = Bar,
+							BackgroundTransparency = 1,
+							Position = UDim2.fromOffset(TextOffset, 4),
+							Size = UDim2.new(1, -TextOffset - 26, 0, 13),
+							Font = M.FontBold,
+							TextSize = 12,
+							Text = tostring(Card.Title or CardValue),
+							TextColor3 = Library.Theme.Text,
+							TextXAlignment = Enum.TextXAlignment.Left,
+							TextTruncate = Enum.TextTruncate.AtEnd,
+							ZIndex = 15,
+						})
+						New("TextLabel", {
+							Parent = Bar,
+							BackgroundTransparency = 1,
+							Position = UDim2.fromOffset(TextOffset, 17),
+							Size = UDim2.new(1, -TextOffset - 26, 0, 10),
+							Font = M.Font,
+							TextSize = 10,
+							Text = tostring(Card.Description or Card.Desc or ""),
+							TextColor3 = Library.Theme.TextDark,
+							TextXAlignment = Enum.TextXAlignment.Left,
+							TextTruncate = Enum.TextTruncate.AtEnd,
+							ZIndex = 15,
+						})
+						local Check = New("TextLabel", {
+							Parent = Item,
+							AnchorPoint = Vector2.new(1, 0),
+							BackgroundTransparency = 1,
+							Position = UDim2.new(1, -6, 0, 5),
+							Size = UDim2.fromOffset(14, 14),
+							Font = M.FontBold,
+							TextSize = 11,
+							Text = "●",
+							TextColor3 = Library.Theme.Accent,
+							TextTransparency = 1,
+							ZIndex = 16,
+						})
+						Item.MouseEnter:Connect(function()
+							Tween(Item, 0.12, {BackgroundTransparency = 0})
+						end)
+						Item.MouseLeave:Connect(function()
+							Tween(Item, 0.12, {BackgroundTransparency = 0.08})
+						end)
+						Item.MouseButton1Click:Connect(function()
+							Value = CardValue
+							RenderChecks()
+							DropdownObj.Value = Value
+							SetOpen(false)
+							task.spawn(Callback, Value, Card)
+						end)
+						local Stroke = Item:FindFirstChildWhichIsA("UIStroke")
+						table.insert(ItemRefs, {Value = CardValue, Item = Item, Check = Check, Stroke = Stroke, Card = Card})
+					end
+					ComputeHeight()
+					Popup.Size = UDim2.new(1, 0, 0, PopupHeight)
+					if Open then
+						Root.Size = UDim2.new(1, 0, 0, M.RowHeight + 5 + PopupHeight)
+					end
+					RenderChecks()
+				end
+				function DropdownObj:SetValue(NewValue, Silent)
+					Value = NewValue
+					self.Value = NewValue
+					RenderChecks()
+					if not Silent then
+						task.spawn(Callback, NewValue, CardMap[NewValue])
+					end
+				end
+				function DropdownObj:GetValue()
+					return Value
+				end
+				function DropdownObj:AddCards(NewCards)
+					for _, Card in ipairs(NewCards or {}) do
+						local CardValue = Card.Value or Card.Name or Card.Title
+						if CardValue ~= nil then
+							CardMap[CardValue] = Card
+							if not table.find(Values, CardValue) then
+								table.insert(Values, CardValue)
+							end
+						end
+					end
+					BuildItems()
+				end
+				function DropdownObj:Refresh(NewValues)
+					if type(NewValues) == "table" then
+						Values = NewValues
+					end
+					BuildItems()
+				end
+				Box.MouseButton1Click:Connect(function()
+					SetOpen(not Open)
+				end)
+				BuildItems()
+				RenderChecks()
 				self:RegisterFlag(Flag, DropdownObj)
 				return DropdownObj
 			end
@@ -3254,6 +4777,11 @@ function Library:CreateWindow(Options)
 				Box.FocusLost:Connect(function(EnterPressed)
 					task.spawn(Callback, Box.Text, EnterPressed)
 				end)
+				if Info.Live == true then
+					Box:GetPropertyChangedSignal("Text"):Connect(function()
+						task.spawn(Callback, Box.Text, false)
+					end)
+				end
 
 				local TextboxObj = {Type = "Textbox", Value = Default}
 				function TextboxObj:SetValue(NewValue)
@@ -3350,6 +4878,903 @@ function Library:CreateWindow(Options)
 				end
 			end
 
+			local function CreateElementHolder(Height)
+				return New("Frame", {
+					Parent = Container,
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Size = UDim2.new(1, 0, 0, Height),
+					LayoutOrder = NextOrder(),
+					ZIndex = 4,
+				})
+			end
+
+			local function StyleElementBox(Box, Transparency)
+				New("UICorner", {Parent = Box, CornerRadius = UDim.new(0, IsObsidian and 4 or 6)})
+				New("UIStroke", {
+					Parent = Box,
+					Color = Library.Theme.Outline,
+					Thickness = 1,
+					Transparency = Transparency or 0.4,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				})
+			end
+
+			function Group:AddSprite(Info)
+				Info = Info or {}
+				local Height = tonumber(Info.Height) or 96
+				local Holder = CreateElementHolder(Height)
+				local Box = New("Frame", {
+					Parent = Holder,
+					BackgroundColor3 = Library.Theme.Inline,
+					BackgroundTransparency = Info.BackgroundTransparency or 0.15,
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 4,
+				})
+				StyleElementBox(Box, 0.3)
+				local ImageObject = New("ImageLabel", {
+					Parent = Box,
+					BackgroundTransparency = 1,
+					ImageColor3 = Info.Color or Color3.fromRGB(255, 255, 255),
+					ImageTransparency = Info.Transparency or 0,
+					ScaleType = Info.ScaleType or Enum.ScaleType.Fit,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 5,
+				})
+				local Sprite = {
+					Image = Info.Image or Info.Url or "",
+					Frames = Info.Frames,
+					FrameSize = Info.FrameSize,
+					FrameCount = Info.FrameCount,
+					Columns = Info.Columns,
+					Fps = Info.Fps or Info.FPS,
+					Loop = Info.Loop,
+					Playing = Info.Playing ~= false,
+					Height = Height,
+					Visible = Info.Visible ~= false,
+					Type = "Sprite",
+				}
+				local function ApplyImage(NewImage)
+					ImageObject.Image = ResolveImage(NewImage, {
+						FileName = Info.FileName or Info.Name,
+						Folder = Info.Folder,
+						ForceRedownload = Info.ForceRedownload,
+					})
+				end
+				function Sprite:Play()
+					self.Playing = true
+					Library:AnimateSprite(ImageObject, {
+						Frames = self.Frames,
+						FrameSize = self.FrameSize,
+						FrameCount = self.FrameCount,
+						Columns = self.Columns,
+						Fps = self.Fps,
+						Loop = self.Loop,
+					})
+				end
+				function Sprite:Stop()
+					self.Playing = false
+					Library:StopSprite(ImageObject)
+				end
+				function Sprite:SetImage(NewImage)
+					self.Image = NewImage
+					ApplyImage(NewImage)
+					if self.Playing then
+						self:Play()
+					end
+				end
+				function Sprite:SetHeight(NewHeight)
+					self.Height = math.max(24, tonumber(NewHeight) or self.Height)
+					Holder.Size = UDim2.new(1, 0, 0, self.Height)
+				end
+				function Sprite:SetVisible(Visible)
+					self.Visible = Visible ~= false
+					Holder.Visible = self.Visible
+				end
+				function Sprite:SetColor(Color)
+					ImageObject.ImageColor3 = Color
+				end
+				function Sprite:SetTransparency(Transparency)
+					ImageObject.ImageTransparency = math.clamp(tonumber(Transparency) or 0, 0, 1)
+				end
+				Sprite.Holder = Holder
+				Sprite.ImageLabel = ImageObject
+				ApplyImage(Sprite.Image)
+				if Sprite.Playing then
+					Sprite:Play()
+				end
+				return Sprite
+			end
+
+			function Group:AddVideo(Info)
+				Info = Info or {}
+				local Height = tonumber(Info.Height) or 180
+				local Holder = CreateElementHolder(Height)
+				local Box = New("Frame", {
+					Parent = Holder,
+					BackgroundColor3 = Library.Theme.Inline,
+					BackgroundTransparency = Info.BackgroundTransparency or 0.15,
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 4,
+				})
+				StyleElementBox(Box, 0.3)
+				local Resolved = Info.Video or ""
+				if IsHttpUrl(Resolved) then
+					Resolved = Library:DownloadVideo(Resolved, {
+						FileName = Info.FileName,
+						Folder = Info.Folder,
+						ForceRedownload = Info.ForceRedownload,
+					})
+				end
+				local VideoFrameObject = New("VideoFrame", {
+					Parent = Box,
+					BackgroundTransparency = 1,
+					Looped = Info.Looped == true,
+					Playing = Info.Playing == true,
+					Size = UDim2.fromScale(1, 1),
+					Video = Resolved,
+					Volume = math.clamp(tonumber(Info.Volume) or 0, 0, 10),
+					ZIndex = 5,
+				})
+				local Video = {Video = Resolved, SourceUrl = Info.Video, Height = Height, Visible = true, Type = "Video"}
+				function Video:SetVideo(NewVideo)
+					if IsHttpUrl(NewVideo) then
+						NewVideo = Library:DownloadVideo(NewVideo, {FileName = Info.FileName, Folder = Info.Folder})
+					end
+					self.Video = NewVideo
+					self.SourceUrl = NewVideo
+					VideoFrameObject.Video = NewVideo
+				end
+				function Video:Play()
+					VideoFrameObject.Playing = true
+				end
+				function Video:Pause()
+					VideoFrameObject.Playing = false
+				end
+				function Video:SetVisible(Visible)
+					self.Visible = Visible ~= false
+					Holder.Visible = self.Visible
+				end
+				function Video:SetHeight(NewHeight)
+					self.Height = math.max(40, tonumber(NewHeight) or self.Height)
+					Holder.Size = UDim2.new(1, 0, 0, self.Height)
+				end
+				Video.Holder = Holder
+				Video.VideoFrame = VideoFrameObject
+				return Video
+			end
+
+			function Group:AddCanvas(Info)
+				Info = Info or {}
+				local Height = math.max(32, tonumber(Info.Height) or 160)
+				local Holder = New("Frame", {
+					Parent = Container,
+					BackgroundColor3 = ResolveColor(Info.BackgroundColor3 or Info.Color, Library.Theme.Inline),
+					BackgroundTransparency = Info.BackgroundTransparency or 0.12,
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Size = UDim2.new(1, 0, 0, Height),
+					LayoutOrder = NextOrder(),
+					ZIndex = 4,
+				}, {
+					New("UICorner", {CornerRadius = UDim.new(0, Info.CornerRadius or (IsObsidian and 4 or 8))}),
+					New("UIStroke", {
+						Color = ResolveColor(Info.StrokeColor, Library.Theme.Outline),
+						Thickness = Info.StrokeThickness or 1,
+						Transparency = Info.StrokeTransparency or 0.2,
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					}),
+				})
+				if typeof(Info.Gradient) == "table" then
+					AddGradientTo(Holder, Info.Gradient)
+				end
+				local Layer = New("Frame", {
+					Parent = Holder,
+					BackgroundTransparency = 1,
+					ClipsDescendants = true,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 5,
+				})
+				local Canvas = {Holder = Holder, Layer = Layer, Drawings = {}, Height = Height, Visible = true, Type = "Canvas"}
+				local function AddCorner(Drawing, Radius)
+					Radius = tonumber(Radius) or 0
+					if Radius > 0 then
+						New("UICorner", {Parent = Drawing, CornerRadius = UDim.new(0, Radius)})
+					end
+				end
+				local function TrackDrawing(Drawing)
+					table.insert(Canvas.Drawings, Drawing)
+					return Drawing
+				end
+				function Canvas:AddFrame(DrawingInfo)
+					DrawingInfo = DrawingInfo or {}
+					local Drawing = New("Frame", {
+						Parent = Layer,
+						AnchorPoint = DrawingInfo.AnchorPoint or Vector2.new(0, 0),
+						BackgroundColor3 = ResolveColor(DrawingInfo.BackgroundColor3 or DrawingInfo.Color, Library.Theme.Accent),
+						BackgroundTransparency = math.clamp(tonumber(DrawingInfo.BackgroundTransparency or DrawingInfo.Transparency) or 0.2, 0, 1),
+						BorderSizePixel = 0,
+						Position = DrawingInfo.Position or UDim2.fromScale(0, 0),
+						Rotation = tonumber(DrawingInfo.Rotation) or 0,
+						Size = DrawingInfo.Size or UDim2.fromOffset(20, 20),
+						Visible = DrawingInfo.Visible ~= false,
+						ZIndex = tonumber(DrawingInfo.ZIndex) or 5,
+					})
+					AddCorner(Drawing, DrawingInfo.CornerRadius or DrawingInfo.Radius)
+					if DrawingInfo.Stroke or DrawingInfo.StrokeColor then
+						New("UIStroke", {
+							Parent = Drawing,
+							Color = ResolveColor(DrawingInfo.StrokeColor, Library.Theme.Outline),
+							Thickness = DrawingInfo.StrokeThickness or 1,
+							Transparency = DrawingInfo.StrokeTransparency or 0.35,
+						})
+					end
+					if typeof(DrawingInfo.Gradient) == "table" then
+						AddGradientTo(Drawing, DrawingInfo.Gradient)
+					end
+					return TrackDrawing(Drawing)
+				end
+				function Canvas:AddLine(DrawingInfo)
+					DrawingInfo = DrawingInfo or {}
+					DrawingInfo.Size = DrawingInfo.Size or UDim2.new(1, 0, 0, DrawingInfo.Thickness or 1)
+					DrawingInfo.BackgroundColor3 = DrawingInfo.BackgroundColor3 or DrawingInfo.Color or "OutlineColor"
+					DrawingInfo.BackgroundTransparency = DrawingInfo.BackgroundTransparency or DrawingInfo.Transparency or 0
+					return Canvas:AddFrame(DrawingInfo)
+				end
+				function Canvas:AddText(DrawingInfo)
+					DrawingInfo = DrawingInfo or {}
+					local Drawing = New("TextLabel", {
+						Parent = Layer,
+						AnchorPoint = DrawingInfo.AnchorPoint or Vector2.new(0, 0),
+						BackgroundTransparency = DrawingInfo.BackgroundTransparency or 1,
+						Position = DrawingInfo.Position or UDim2.fromScale(0, 0),
+						Rotation = tonumber(DrawingInfo.Rotation) or 0,
+						Size = DrawingInfo.Size or UDim2.fromOffset(120, 18),
+						Text = tostring(DrawingInfo.Text or ""),
+						TextColor3 = ResolveColor(DrawingInfo.TextColor3 or DrawingInfo.Color, Library.Theme.Text),
+						TextSize = DrawingInfo.TextSize or 14,
+						TextTransparency = DrawingInfo.TextTransparency or 0,
+						TextTruncate = DrawingInfo.TextTruncate or Enum.TextTruncate.AtEnd,
+						TextWrapped = DrawingInfo.TextWrapped == true,
+						TextXAlignment = DrawingInfo.TextXAlignment or Enum.TextXAlignment.Left,
+						TextYAlignment = DrawingInfo.TextYAlignment or Enum.TextYAlignment.Center,
+						Visible = DrawingInfo.Visible ~= false,
+						ZIndex = tonumber(DrawingInfo.ZIndex) or 6,
+					})
+					return TrackDrawing(Drawing)
+				end
+				function Canvas:AddImage(DrawingInfo)
+					DrawingInfo = type(DrawingInfo) == "table" and DrawingInfo or {Image = DrawingInfo}
+					local Drawing = New("ImageLabel", {
+						Parent = Layer,
+						AnchorPoint = DrawingInfo.AnchorPoint or Vector2.new(0, 0),
+						BackgroundColor3 = ResolveColor(DrawingInfo.BackgroundColor3, Library.Theme.Background),
+						BackgroundTransparency = DrawingInfo.BackgroundTransparency or 1,
+						BorderSizePixel = 0,
+						Image = ResolveImage(DrawingInfo.Image or DrawingInfo.Texture or DrawingInfo.Url, {
+							FileName = DrawingInfo.FileName,
+						}),
+						ImageColor3 = ResolveColor(DrawingInfo.ImageColor3 or DrawingInfo.Color, Color3.fromRGB(255, 255, 255)),
+						ImageRectOffset = DrawingInfo.ImageRectOffset or DrawingInfo.RectOffset or Vector2.new(0, 0),
+						ImageRectSize = DrawingInfo.ImageRectSize or DrawingInfo.RectSize or Vector2.new(0, 0),
+						ImageTransparency = DrawingInfo.ImageTransparency or DrawingInfo.Transparency or 0,
+						Position = DrawingInfo.Position or UDim2.fromScale(0, 0),
+						Rotation = tonumber(DrawingInfo.Rotation) or 0,
+						ScaleType = DrawingInfo.ScaleType or Enum.ScaleType.Crop,
+						Size = DrawingInfo.Size or UDim2.fromOffset(44, 44),
+						Visible = DrawingInfo.Visible ~= false,
+						ZIndex = tonumber(DrawingInfo.ZIndex) or 5,
+					})
+					AddCorner(Drawing, DrawingInfo.CornerRadius or DrawingInfo.Radius)
+					if typeof(DrawingInfo.Gradient) == "table" then
+						AddGradientTo(Drawing, DrawingInfo.Gradient)
+					end
+					return TrackDrawing(Drawing)
+				end
+				function Canvas:AddGradient(Target, GradientInfo)
+					local Gradient
+					if typeof(Target) == "Instance" then
+						Gradient = AddGradientTo(Target, GradientInfo or {})
+					else
+						Gradient = AddGradientTo(Layer, Target or GradientInfo or {})
+					end
+					if Gradient then
+						table.insert(Canvas.Drawings, Gradient)
+					end
+					return Gradient
+				end
+				function Canvas:Clear()
+					for _, Drawing in ipairs(self.Drawings) do
+						if typeof(Drawing) == "Instance" and Drawing.Parent then
+							Drawing:Destroy()
+						end
+					end
+					self.Drawings = {}
+				end
+				function Canvas:SetHeight(NewHeight)
+					self.Height = math.max(32, tonumber(NewHeight) or self.Height)
+					Holder.Size = UDim2.new(1, 0, 0, self.Height)
+				end
+				function Canvas:SetVisible(Visible)
+					self.Visible = Visible ~= false
+					Holder.Visible = self.Visible
+				end
+				function Canvas:SetBackgroundTransparency(Transparency)
+					Holder.BackgroundTransparency = math.clamp(tonumber(Transparency) or Holder.BackgroundTransparency, 0, 1)
+				end
+				for _, DrawingInfo in ipairs(Info.Drawings or {}) do
+					if type(DrawingInfo) ~= "table" then
+						continue
+					end
+					local DrawingType = string.lower(tostring(DrawingInfo.Type or DrawingInfo.Kind or (DrawingInfo.Image and "Image" or "Frame")))
+					if DrawingType == "text" or DrawingType == "label" then
+						Canvas:AddText(DrawingInfo)
+					elseif DrawingType == "image" or DrawingType == "texture" then
+						Canvas:AddImage(DrawingInfo)
+					elseif DrawingType == "line" then
+						Canvas:AddLine(DrawingInfo)
+					elseif DrawingType == "gradient" then
+						Canvas:AddGradient(DrawingInfo)
+					else
+						Canvas:AddFrame(DrawingInfo)
+					end
+				end
+				return Canvas
+			end
+
+			function Group:AddGraph(Info)
+				Info = Info or {}
+				local LineThickness = Info.LineThickness or 3
+				local PointSize = Info.PointSize or 5
+				local GlowThickness = Info.GlowThickness or LineThickness + 5
+				local UseGlow = Info.Glow == true
+				local UseArea = Info.Area == true
+				local UseSmoothing = Info.Smooth == true
+				local Canvas = self:AddCanvas({
+					Height = Info.Height or 150,
+					BackgroundTransparency = Info.BackgroundTransparency or 0.08,
+					CornerRadius = Info.CornerRadius,
+					StrokeColor = Info.StrokeColor,
+					StrokeTransparency = Info.StrokeTransparency,
+					Gradient = Info.Gradient,
+				})
+				local Graph = {Canvas = Canvas, Values = {}, Type = "Graph"}
+				if type(Info.Values) == "table" then
+					for _, Value in ipairs(Info.Values) do
+						table.insert(Graph.Values, Value)
+					end
+				end
+				local function DrawGraph()
+					local Values = Graph.Values
+					Canvas:Clear()
+					Canvas:AddText({
+						Text = Info.Title or "Graph",
+						Position = UDim2.fromOffset(10, 7),
+						Size = UDim2.new(1, -20, 0, 18),
+						TextSize = Info.TitleSize or 14,
+						TextTransparency = 0.05,
+						ZIndex = 8,
+					})
+					local Size = Canvas.Layer.AbsoluteSize
+					if Size.X <= 1 or Size.Y <= 1 then
+						return
+					end
+					local Padding = Info.Padding or 14
+					local TopPadding = Padding + 18
+					local Width = math.max(1, Size.X - Padding * 2)
+					local Height = math.max(1, Size.Y - TopPadding - Padding)
+					local GridLines = math.max(2, Info.GridLines or 4)
+					local VerticalGridLines = math.max(0, Info.VerticalGridLines or math.min(6, math.max(0, #Values - 1)))
+					for Index = 0, GridLines do
+						local Alpha = Index / GridLines
+						Canvas:AddLine({
+							BackgroundColor3 = Info.GridColor or "OutlineColor",
+							BackgroundTransparency = Index == GridLines and (Info.BaselineTransparency or 0.34) or (Info.GridTransparency or 0.76),
+							Position = UDim2.fromOffset(Padding, TopPadding + Height * Alpha),
+							Size = UDim2.fromOffset(Width, 1),
+							ZIndex = 6,
+						})
+					end
+					if VerticalGridLines > 0 then
+						for Index = 0, VerticalGridLines do
+							local Alpha = Index / VerticalGridLines
+							Canvas:AddLine({
+								BackgroundColor3 = Info.GridColor or "OutlineColor",
+								BackgroundTransparency = Info.VerticalGridTransparency or 0.88,
+								Position = UDim2.fromOffset(Padding + Width * Alpha, TopPadding),
+								Size = UDim2.fromOffset(1, Height),
+								ZIndex = 6,
+							})
+						end
+					end
+					if #Values == 0 then
+						Canvas:AddText({
+							Text = Info.EmptyText or "No graph data",
+							Position = UDim2.fromOffset(10, TopPadding + 12),
+							Size = UDim2.new(1, -20, 0, 20),
+							TextTransparency = 0.45,
+							TextXAlignment = Enum.TextXAlignment.Center,
+							ZIndex = 7,
+						})
+						return
+					end
+					local MinValue = tonumber(Info.Min)
+					local MaxValue = tonumber(Info.Max)
+					for _, Value in ipairs(Values) do
+						Value = tonumber(Value) or 0
+						MinValue = MinValue and math.min(MinValue, Value) or Value
+						MaxValue = MaxValue and math.max(MaxValue, Value) or Value
+					end
+					if MinValue == MaxValue then
+						MinValue = MinValue - 1
+						MaxValue = MaxValue + 1
+					end
+					local PlotValues = {}
+					for Index, Value in ipairs(Values) do
+						PlotValues[Index] = tonumber(Value) or 0
+					end
+					if UseSmoothing and #PlotValues >= 3 then
+						for Index, Value in ipairs(Values) do
+							local Previous = tonumber(Values[Index - 1]) or tonumber(Value) or 0
+							local Current = tonumber(Value) or 0
+							local Next = tonumber(Values[Index + 1]) or Current
+							PlotValues[Index] = (Previous + Current * 2 + Next) / 4
+						end
+					end
+					local Points = {}
+					for Index, Value in ipairs(PlotValues) do
+						local Normalized = math.clamp(((tonumber(Value) or 0) - MinValue) / (MaxValue - MinValue), 0, 1)
+						local X = Padding + ((Index - 1) / math.max(1, #Values - 1)) * Width
+						local Y = TopPadding + (1 - Normalized) * Height
+						Points[Index] = {X = X, Y = Y}
+					end
+					if UseArea then
+						local BarWidth = math.max(3, Width / math.max(1, #Points) * 0.56)
+						for _, Point in ipairs(Points) do
+							Canvas:AddFrame({
+								AnchorPoint = Vector2.new(0.5, 1),
+								BackgroundColor3 = Info.AreaColor or Info.LineColor or "AccentColor",
+								BackgroundTransparency = Info.AreaTransparency or 0.88,
+								CornerRadius = math.max(2, BarWidth / 2),
+								Position = UDim2.fromOffset(Point.X, TopPadding + Height),
+								Size = UDim2.fromOffset(BarWidth, math.max(1, TopPadding + Height - Point.Y)),
+								ZIndex = 7,
+							})
+						end
+					end
+					for Index = 1, #Points - 1 do
+						local From = Points[Index]
+						local To = Points[Index + 1]
+						local DeltaX = To.X - From.X
+						local DeltaY = To.Y - From.Y
+						local Length = math.sqrt(DeltaX * DeltaX + DeltaY * DeltaY)
+						local Angle = math.deg(math.atan2(DeltaY, DeltaX))
+						if UseGlow then
+							Canvas:AddLine({
+								AnchorPoint = Vector2.new(0, 0.5),
+								BackgroundColor3 = Info.GlowColor or Info.LineColor or "AccentColor",
+								BackgroundTransparency = Info.GlowTransparency or 0.76,
+								CornerRadius = GlowThickness,
+								Position = UDim2.fromOffset(From.X, From.Y),
+								Rotation = Angle,
+								Size = UDim2.fromOffset(Length, GlowThickness),
+								ZIndex = 7,
+							})
+						end
+						Canvas:AddLine({
+							AnchorPoint = Vector2.new(0, 0.5),
+							BackgroundColor3 = Info.LineColor or "AccentColor",
+							BackgroundTransparency = Info.LineTransparency or 0,
+							CornerRadius = LineThickness,
+							Position = UDim2.fromOffset(From.X, From.Y),
+							Rotation = Angle,
+							Size = UDim2.fromOffset(Length, LineThickness),
+							ZIndex = 8,
+						})
+					end
+					for _, Point in ipairs(Points) do
+						if UseGlow then
+							Canvas:AddFrame({
+								AnchorPoint = Vector2.new(0.5, 0.5),
+								BackgroundColor3 = Info.GlowColor or Info.PointColor or "AccentColor",
+								BackgroundTransparency = Info.PointGlowTransparency or 0.72,
+								CornerRadius = 18,
+								Position = UDim2.fromOffset(Point.X, Point.Y),
+								Size = UDim2.fromOffset(PointSize + 9, PointSize + 9),
+								ZIndex = 8,
+							})
+						end
+						Canvas:AddFrame({
+							AnchorPoint = Vector2.new(0.5, 0.5),
+							BackgroundColor3 = Info.PointColor or "AccentColor",
+							BackgroundTransparency = Info.PointTransparency or 0,
+							CornerRadius = 12,
+							Position = UDim2.fromOffset(Point.X, Point.Y),
+							Size = UDim2.fromOffset(PointSize, PointSize),
+							ZIndex = 9,
+						})
+					end
+				end
+				function Graph:SetValues(Values)
+					self.Values = {}
+					if type(Values) == "table" then
+						for _, Value in ipairs(Values) do
+							table.insert(self.Values, Value)
+						end
+					end
+					DrawGraph()
+				end
+				function Graph:SetVisible(Visible)
+					Canvas:SetVisible(Visible)
+				end
+				function Graph:SetHeight(NewHeight)
+					Canvas:SetHeight(NewHeight)
+					DrawGraph()
+				end
+				Track(Canvas.Layer:GetPropertyChangedSignal("AbsoluteSize"):Connect(DrawGraph))
+				task.defer(DrawGraph)
+				return Graph
+			end
+
+			function Group:AddPlayerCard(Info)
+				Info = Info or {}
+				local Canvas = self:AddCanvas({
+					Height = Info.Height or 112,
+					BackgroundTransparency = Info.BackgroundTransparency or 0.1,
+					CornerRadius = Info.CornerRadius,
+					StrokeColor = Info.StrokeColor or "AccentColor",
+					StrokeTransparency = Info.StrokeTransparency or 0.35,
+				})
+				local Card = {Canvas = Canvas, Player = Info.Player or LocalPlayer, Type = "PlayerCard"}
+				local function ReadField(Player, Key, Default)
+					if typeof(Player) == "Instance" then
+						return Player[Key] or Default
+					elseif type(Player) == "table" then
+						return Player[Key] or Player[string.lower(Key)] or Default
+					end
+					return Default
+				end
+				local function Thumbnail(Player)
+					if typeof(Player) == "Instance" and Player:IsA("Player") then
+						local Ok, Result = pcall(function()
+							return Players:GetUserThumbnailAsync(Player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+						end)
+						if Ok and Result then
+							return Result
+						end
+						return ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(Player.UserId)
+					end
+					local UserId = type(Player) == "table" and tonumber(Player.UserId or Player.userId) or nil
+					if UserId then
+						return ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(UserId)
+					end
+					return Info.Thumbnail or ""
+				end
+				local function Refresh()
+					local Player = Card.Player
+					local Name = tostring(ReadField(Player, "Name", "Player"))
+					local DisplayName = tostring(ReadField(Player, "DisplayName", Name))
+					local UserId = tonumber(ReadField(Player, "UserId", 0)) or 0
+					local AccountAge = tonumber(ReadField(Player, "AccountAge", 0)) or 0
+					local Team = ReadField(Player, "Team", nil)
+					local TeamName = Team and tostring(Team.Name or Team) or "No team"
+					local HealthText = Info.HealthText
+					if not HealthText and typeof(Player) == "Instance" and Player.Character then
+						local Humanoid = Player.Character:FindFirstChildOfClass("Humanoid")
+						if Humanoid then
+							HealthText = ("%d/%d HP"):format(Humanoid.Health, Humanoid.MaxHealth)
+						end
+					end
+					Canvas:Clear()
+					Canvas:AddFrame({
+						BackgroundColor3 = "AccentColor",
+						BackgroundTransparency = 0.9,
+						Position = UDim2.fromOffset(-24, -34),
+						Size = UDim2.fromOffset(130, 130),
+						CornerRadius = 90,
+						Gradient = {Rotation = 20, Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.78), NumberSequenceKeypoint.new(1, 1)})},
+					})
+					Canvas:AddImage({
+						Image = Thumbnail(Player),
+						Position = UDim2.fromOffset(12, 16),
+						Size = UDim2.fromOffset(64, 64),
+						CornerRadius = 12,
+						BackgroundTransparency = 0,
+						ImageTransparency = 0,
+						ZIndex = 7,
+					})
+					Canvas:AddText({
+						Text = DisplayName,
+						Position = UDim2.fromOffset(88, 14),
+						Size = UDim2.new(1, -100, 0, 20),
+						TextSize = 16,
+						ZIndex = 8,
+					})
+					Canvas:AddText({
+						Text = "@" .. Name .. "  |  " .. tostring(UserId),
+						Position = UDim2.fromOffset(88, 36),
+						Size = UDim2.new(1, -100, 0, 16),
+						TextSize = 13,
+						TextTransparency = 0.38,
+						ZIndex = 8,
+					})
+					Canvas:AddText({
+						Text = ("%s   %d days%s"):format(TeamName, AccountAge, HealthText and ("   " .. HealthText) or ""),
+						Position = UDim2.fromOffset(88, 58),
+						Size = UDim2.new(1, -100, 0, 18),
+						TextSize = 13,
+						TextTransparency = 0.2,
+						ZIndex = 8,
+					})
+					Canvas:AddLine({
+						BackgroundColor3 = "AccentColor",
+						BackgroundTransparency = 0.35,
+						Position = UDim2.new(0, 88, 1, -24),
+						Size = UDim2.new(1, -108, 0, 1),
+						ZIndex = 8,
+					})
+					Canvas:AddText({
+						Text = tostring(Info.Footer or "Player detail card"),
+						Position = UDim2.new(0, 88, 1, -22),
+						Size = UDim2.new(1, -100, 0, 16),
+						TextSize = 12,
+						TextTransparency = 0.5,
+						ZIndex = 8,
+					})
+				end
+				function Card:SetPlayer(Player)
+					self.Player = Player
+					Refresh()
+				end
+				function Card:Refresh()
+					Refresh()
+				end
+				function Card:SetVisible(Visible)
+					Canvas:SetVisible(Visible)
+				end
+				task.defer(Refresh)
+				return Card
+			end
+
+			function Group:AddTopUserBox(Info)
+				Info = Info or {}
+				local Users = Info.Users
+				if type(Users) ~= "table" then
+					Users = {}
+					local Ok, Result = pcall(function()
+						return Players:GetPlayers()
+					end)
+					if Ok and type(Result) == "table" then
+						Users = Result
+					else
+						Users = {LocalPlayer}
+					end
+				end
+				local RowHeight = Info.RowHeight or 34
+				local MaxUsers = Info.MaxUsers or math.min(5, #Users)
+				local Canvas = self:AddCanvas({
+					Height = Info.Height or (44 + RowHeight * math.max(1, MaxUsers)),
+					BackgroundTransparency = Info.BackgroundTransparency or 0.1,
+					CornerRadius = Info.CornerRadius,
+					StrokeColor = Info.StrokeColor or "AccentColor",
+					StrokeTransparency = Info.StrokeTransparency or 0.4,
+				})
+				local Box = {Canvas = Canvas, Users = Users, Type = "TopUserBox"}
+				local function ReadUser(User, Key, Default)
+					if typeof(User) == "Instance" then
+						return User[Key] or Default
+					elseif type(User) == "table" then
+						return User[Key] or User[string.lower(Key)] or Default
+					end
+					return Default
+				end
+				local function UserThumbnail(User)
+					local Thumbnail = ReadUser(User, "Thumbnail", nil)
+					if Thumbnail then
+						return Thumbnail
+					end
+					local UserId = tonumber(ReadUser(User, "UserId", 0)) or 0
+					if UserId > 0 then
+						return ("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150"):format(UserId)
+					end
+					return ""
+				end
+				local function Refresh()
+					local Sorted = {}
+					for _, User in ipairs(Box.Users) do
+						table.insert(Sorted, User)
+					end
+					table.sort(Sorted, function(A, B)
+						return (tonumber(ReadUser(A, "Score", 0)) or 0) > (tonumber(ReadUser(B, "Score", 0)) or 0)
+					end)
+					Canvas:Clear()
+					Canvas:AddText({
+						Text = Info.Title or "Top Users",
+						Position = UDim2.fromOffset(10, 8),
+						Size = UDim2.new(1, -20, 0, 18),
+						TextSize = 15,
+						ZIndex = 8,
+					})
+					Canvas:AddText({
+						Text = Info.Subtitle or "Ranked preview list",
+						Position = UDim2.fromOffset(10, 26),
+						Size = UDim2.new(1, -20, 0, 15),
+						TextSize = 12,
+						TextTransparency = 0.5,
+						ZIndex = 8,
+					})
+					for Index = 1, math.min(MaxUsers, #Sorted) do
+						local User = Sorted[Index]
+						local Y = 44 + (Index - 1) * RowHeight
+						local Name = tostring(ReadUser(User, "DisplayName", ReadUser(User, "Name", "Player")))
+						local Score = tonumber(ReadUser(User, "Score", Info.ScoreFallback or 0)) or 0
+						Canvas:AddFrame({
+							BackgroundColor3 = Index == 1 and "AccentColor" or "MainColor",
+							BackgroundTransparency = Index == 1 and 0.82 or 0.28,
+							Position = UDim2.fromOffset(8, Y),
+							Size = UDim2.new(1, -16, 0, RowHeight - 5),
+							CornerRadius = 8,
+							ZIndex = 6,
+						})
+						Canvas:AddText({
+							Text = tostring(Index),
+							Position = UDim2.fromOffset(14, Y),
+							Size = UDim2.fromOffset(20, RowHeight - 5),
+							TextSize = 13,
+							TextTransparency = 0.25,
+							TextXAlignment = Enum.TextXAlignment.Center,
+							ZIndex = 8,
+						})
+						Canvas:AddImage({
+							Image = UserThumbnail(User),
+							Position = UDim2.fromOffset(38, Y + 4),
+							Size = UDim2.fromOffset(RowHeight - 13, RowHeight - 13),
+							CornerRadius = 6,
+							ZIndex = 7,
+						})
+						Canvas:AddText({
+							Text = Name,
+							Position = UDim2.fromOffset(38 + RowHeight - 7, Y),
+							Size = UDim2.new(1, -145, 0, RowHeight - 5),
+							TextSize = 13,
+							TextTransparency = 0.08,
+							ZIndex = 8,
+						})
+						Canvas:AddText({
+							Text = tostring(Score),
+							Position = UDim2.new(1, -76, 0, Y),
+							Size = UDim2.fromOffset(64, RowHeight - 5),
+							TextSize = 13,
+							TextColor3 = Index == 1 and "AccentColor" or "FontColor",
+							TextXAlignment = Enum.TextXAlignment.Right,
+							ZIndex = 8,
+						})
+					end
+				end
+				function Box:SetUsers(NewUsers)
+					self.Users = type(NewUsers) == "table" and NewUsers or {}
+					Refresh()
+				end
+				function Box:Refresh()
+					Refresh()
+				end
+				function Box:SetVisible(Visible)
+					Canvas:SetVisible(Visible)
+				end
+				task.defer(Refresh)
+				return Box
+			end
+
+			function Group:AddGlassPanel(Info)
+				Info = Info or {}
+				local Height = tonumber(Info.Height) or 112
+				local Panel = New("Frame", {
+					Parent = Container,
+					BackgroundColor3 = Library.Theme.Inline,
+					BackgroundTransparency = 0.18,
+					BorderSizePixel = 0,
+					ClipsDescendants = true,
+					Size = UDim2.new(1, 0, 0, Height),
+					LayoutOrder = NextOrder(),
+					ZIndex = 4,
+				}, {
+					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 4 or 10)}),
+					New("UIStroke", {
+						Color = ResolveColor(Info.StrokeColor, Library.Theme.Outline),
+						Thickness = 1,
+						Transparency = 0.35,
+						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+					}),
+				})
+				AddGradientTo(Panel, {
+					Rotation = 25,
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.55),
+						NumberSequenceKeypoint.new(1, 0.92),
+					}),
+				})
+				CreateIcon(Panel, Info.Icon or "sparkles", 24, Library.Theme.Accent, 6)
+				local TitleLabel = New("TextLabel", {
+					Parent = Panel,
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(46, 12),
+					Size = UDim2.new(1, -100, 0, 22),
+					Font = M.FontBold,
+					TextSize = 16,
+					Text = tostring(Info.Title or "Panel"),
+					TextColor3 = Library.Theme.Text,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 6,
+				})
+				local DescLabel = New("TextLabel", {
+					Parent = Panel,
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(46, 36),
+					Size = UDim2.new(1, -56, 0, Height - 44),
+					Font = M.Font,
+					TextSize = 12,
+					Text = tostring(Info.Description or ""),
+					TextColor3 = Library.Theme.TextDark,
+					TextWrapped = true,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					ZIndex = 6,
+				})
+				local Badge = New("TextLabel", {
+					Parent = Panel,
+					AnchorPoint = Vector2.new(1, 0),
+					BackgroundColor3 = Library.Theme.Accent,
+					BackgroundTransparency = 0.82,
+					Position = UDim2.new(1, -10, 0, 10),
+					Size = UDim2.fromOffset(52, 18),
+					Font = M.FontBold,
+					TextSize = 10,
+					Text = tostring(Info.Badge or ""),
+					TextColor3 = Library.Theme.Accent,
+					Visible = Info.Badge ~= nil,
+					ZIndex = 7,
+				}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+				local PanelObject = {Frame = Panel, Type = "GlassPanel"}
+				function PanelObject:SetDescription(Text)
+					DescLabel.Text = tostring(Text or "")
+				end
+				function PanelObject:SetTitle(Text)
+					TitleLabel.Text = tostring(Text or "")
+				end
+				function PanelObject:SetBadge(Text)
+					Badge.Text = tostring(Text or "")
+					Badge.Visible = Text ~= nil and Text ~= ""
+				end
+				return PanelObject
+			end
+
+			function Group:AddImage(Info)
+				Info = Info or {}
+				local Height = tonumber(Info.Size and Info.Size.Y.Offset) or tonumber(Info.Height) or 110
+				local Holder = CreateElementHolder(Height)
+				local ImageObject = New("ImageLabel", {
+					Parent = Holder,
+					BackgroundTransparency = 1,
+					Image = ResolveImage(Info.Image or Info.Url, {FileName = Info.FileName}),
+					ScaleType = Info.ScaleType or Enum.ScaleType.Crop,
+					Size = UDim2.fromScale(1, 1),
+					ZIndex = 5,
+				}, {New("UICorner", {CornerRadius = UDim.new(0, Info.CornerRadius or 6)})})
+				local Image = {Holder = Holder, ImageLabel = ImageObject, Type = "Image"}
+				function Image:SetImage(NewImage)
+					ImageObject.Image = ResolveImage(NewImage, {FileName = Info.FileName})
+				end
+				function Image:SetVisible(Visible)
+					Holder.Visible = Visible ~= false
+				end
+				return Image
+			end
+
 			table.insert(Tab.Groups, Group)
 			return Group
 		end
@@ -3375,7 +5800,153 @@ function Library:CreateWindow(Options)
 			return Tab:CreateGroup(Info.Name or "Group", {Side = Info.Side or 1})
 		end
 
-		if not ActiveTab then
+		function Tab:AddCard(Info)
+			Info = Info or {}
+			local Height = tonumber(Info.Height) or (IsObsidian and 132 or 120)
+			local BarHeight = math.clamp(tonumber(Info.BarHeight) or 56, 28, Height)
+			local CardParent = Tab.Page
+			if IsObsidian then
+				CardParent = Info.Side == 2 and Tab.Right or Tab.Left
+			end
+
+			local CardHolder = New("TextButton", {
+				Parent = CardParent,
+				BackgroundColor3 = ResolveColor(Info.PreviewColor or Info.Color, Theme.Inline),
+				BackgroundTransparency = Info.BackgroundTransparency or 0.1,
+				BorderSizePixel = 0,
+				ClipsDescendants = true,
+				LayoutOrder = tonumber(Info.LayoutOrder) or 0,
+				Size = UDim2.new(1, 0, 0, Height),
+				Text = "",
+				AutoButtonColor = false,
+				ZIndex = 3,
+			}, {
+				New("UICorner", {CornerRadius = UDim.new(0, math.max(4, M.Corner))}),
+				New("UIStroke", {
+					Color = ResolveColor(Info.StrokeColor, Theme.Outline),
+					Thickness = Info.StrokeThickness or 1,
+					Transparency = Info.StrokeTransparency or 0.2,
+					ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+				}),
+			})
+
+			if typeof(Info.Gradient) == "table" then
+				AddGradientTo(CardHolder, Info.Gradient)
+			elseif typeof(Info.GradientColorSequence) == "ColorSequence" then
+				AddGradientTo(CardHolder, {
+					Color = Info.GradientColorSequence,
+					Rotation = Info.GradientRotation,
+					Transparency = Info.GradientTransparency,
+				})
+			end
+
+			local HasThumbnail = Info.Thumbnail ~= nil and tostring(Info.Thumbnail) ~= ""
+			if HasThumbnail then
+				New("ImageLabel", {
+					Parent = CardHolder,
+					BackgroundTransparency = 1,
+					Image = ResolveImage(Info.Thumbnail, {FileName = Info.FileName}),
+					ImageTransparency = Info.ThumbnailTransparency or 0.15,
+					ScaleType = Info.ThumbnailScaleType or Enum.ScaleType.Crop,
+					Size = UDim2.new(1, 0, 0, math.max(0, Height - BarHeight + 8)),
+					ZIndex = 3,
+				})
+			end
+
+			local Bar = New("Frame", {
+				Parent = CardHolder,
+				AnchorPoint = Vector2.new(0, 1),
+				BackgroundColor3 = ResolveColor(Info.BottomBarColor, Theme.Background),
+				BackgroundTransparency = Info.BottomBarTransparency or 0.25,
+				BorderSizePixel = 0,
+				Position = UDim2.fromScale(0, 1),
+				Size = UDim2.new(1, 0, 0, BarHeight),
+				ZIndex = 4,
+			})
+
+			local IconImage = CreateIcon(Bar, Info.Icon or "layout-grid", 18, Theme.Accent, 5)
+			local TextOffset = IconImage and 34 or 10
+
+			local TitleLabel = New("TextLabel", {
+				Parent = Bar,
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(TextOffset, 7),
+				Size = UDim2.new(1, -TextOffset - 8, 0, 18),
+				Font = M.FontBold,
+				TextSize = 14,
+				Text = tostring(Info.Title or "Card"),
+				TextColor3 = Theme.Text,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 5,
+			})
+
+			New("TextLabel", {
+				Parent = Bar,
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(TextOffset, 23),
+				Size = UDim2.new(1, -TextOffset - 8, 0, math.max(16, BarHeight - 28)),
+				Font = M.Font,
+				TextSize = 12,
+				Text = tostring(Info.Desc or Info.Description or ""),
+				TextColor3 = Theme.TextDark,
+				TextWrapped = true,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextYAlignment = Enum.TextYAlignment.Top,
+				ZIndex = 5,
+			})
+
+			local HoverHeight = Info.HoverHeight or Height
+			local function SetHover(Hovering)
+				Tween(CardHolder, 0.16, {
+					BackgroundTransparency = Hovering and math.max(0, (Info.BackgroundTransparency or 0.1) - 0.08) or (Info.BackgroundTransparency or 0.1),
+					Size = UDim2.new(1, 0, 0, Hovering and HoverHeight or Height),
+				})
+				Tween(Bar, 0.16, {
+					BackgroundTransparency = Hovering and math.max(0, (Info.BottomBarTransparency or 0.25) - 0.08) or (Info.BottomBarTransparency or 0.25),
+				})
+				Tween(TitleLabel, 0.16, {TextColor3 = Hovering and Library.Theme.Accent or Library.Theme.Text})
+			end
+
+			CardHolder.MouseEnter:Connect(function()
+				SetHover(true)
+			end)
+			CardHolder.MouseLeave:Connect(function()
+				SetHover(false)
+			end)
+
+			local Card = {Holder = CardHolder, TargetTab = Info.TargetTab}
+
+			function Card:SetTargetTab(NewTarget)
+				self.TargetTab = NewTarget
+			end
+
+			CardHolder.MouseButton1Click:Connect(function()
+				local Target = Card.TargetTab
+				if type(Target) == "string" then
+					for _, Other in ipairs(Window.Tabs) do
+						if Other.Name == Target then
+							Target = Other
+							break
+						end
+					end
+				end
+				if Target and type(Target) == "table" and Target.Show then
+					Target:Show()
+				elseif type(Info.Callback) == "function" then
+					Info.Callback(Card)
+				end
+			end)
+
+			table.insert(Tab.Cards, Card)
+			return Card
+		end
+
+		if not ActiveTab and not Hidden then
+			Activate()
+		end
+
+		function Tab:Show()
 			Activate()
 		end
 
@@ -3385,6 +5956,162 @@ function Library:CreateWindow(Options)
 
 	function Window:AddTab(Name, Icon)
 		return Window:CreateTab(Name, Icon)
+	end
+	function Window:AddHiddenTab(Info, Icon, Description)
+		if type(Info) == "table" then
+			return Window:CreateTab(Info.Name or "Hidden Tab", Info.Icon, {
+				Hidden = true,
+				Description = Info.Description,
+			})
+		end
+		return Window:CreateTab(tostring(Info or "Hidden Tab"), Icon, {
+			Hidden = true,
+			Description = Description,
+		})
+	end
+
+	function Window:AddDashboardTab(Info)
+		Info = Info or {}
+		local Dashboard = Window:CreateTab(Info.Name or "Dashboard", Info.Icon or "layout-dashboard")
+		local Overview = Dashboard:AddLeftGroup(Info.OverviewTitle or "Overview")
+		Overview:AddGlassPanel({
+			Title = Info.HubTitle or Info.Title or "Hub Overview",
+			Description = Info.HubDescription or Info.Text or "Welcome to your hub dashboard.",
+			Icon = Info.HubIcon or "sparkles",
+			Badge = Info.Badge or "LIVE",
+			Height = Info.BannerHeight or 112,
+			StrokeColor = Info.AccentColor,
+		})
+		Overview:AddPlayerCard({
+			Player = Info.Player or LocalPlayer,
+			Footer = Info.PlayerFooter or "Local player detail",
+			Height = Info.PlayerCardHeight or 112,
+		})
+		if Info.DiscordInvite then
+			Overview:AddButton({
+				Text = "Discord: " .. tostring(Info.DiscordInvite),
+				Icon = "message-circle",
+				Callback = function()
+					if type(setclipboard) == "function" then
+						setclipboard(tostring(Info.DiscordInvite))
+						Library:Notify({Title = "Copied", Content = "Discord invite copied.", Type = "Success"})
+					else
+						Library:Notify({Title = "Discord", Content = tostring(Info.DiscordInvite), Type = "Info"})
+					end
+				end,
+			})
+		end
+		if type(Info.Socials) == "table" then
+			for SocialName, SocialLink in pairs(Info.Socials) do
+				Overview:AddButton({
+					Text = tostring(SocialName) .. ": " .. tostring(SocialLink),
+					Icon = "link",
+					Callback = function()
+						if type(setclipboard) == "function" then
+							setclipboard(tostring(SocialLink))
+							Library:Notify({Title = "Copied", Content = tostring(SocialName) .. " link copied.", Type = "Success"})
+						else
+							Library:Notify({Title = tostring(SocialName), Content = tostring(SocialLink), Type = "Info"})
+						end
+					end,
+				})
+			end
+		end
+
+		local Stats = Dashboard:AddRightGroup(Info.StatsTitle or "Hub Stats")
+		local StatsPanel = Stats:AddGlassPanel({
+			Title = "Session overview",
+			Description = ("Tabs loaded: %d\nDevice: %s"):format(#Window.Tabs, tostring(Info.Device or (IsMobile and "Mobile" or "Desktop"))),
+			Icon = "monitor",
+			Badge = IsMobile and "MOBILE" or "DESKTOP",
+			Height = 92,
+		})
+		Stats:AddButton({
+			Text = "Refresh overview",
+			Callback = function()
+				StatsPanel:SetDescription(("Tabs loaded: %d\nDevice: %s"):format(#Window.Tabs, tostring(Info.Device or (IsMobile and "Mobile" or "Desktop"))))
+			end,
+		})
+		Stats:AddGraph({
+			Title = Info.GraphTitle or "Activity Graph",
+			Values = Info.GraphValues or {12, 18, 15, 26, 22, 34, 29, 41},
+			Height = Info.GraphHeight or 128,
+			GridLines = Info.GraphGridLines or 4,
+			Smooth = Info.GraphSmooth ~= false,
+			Area = Info.GraphArea ~= false,
+			Glow = Info.GraphGlow ~= false,
+			LineThickness = Info.GraphLineThickness or 3,
+			PointSize = Info.GraphPointSize or 5,
+		})
+		Stats:AddTopUserBox({
+			Title = Info.TopUsersTitle or "Top Users",
+			Subtitle = Info.TopUsersSubtitle or "Live dashboard ranking",
+			Users = Info.TopUsers or {
+				{
+					Name = LocalPlayer.Name,
+					DisplayName = LocalPlayer.DisplayName,
+					UserId = LocalPlayer.UserId,
+					Score = 100,
+				},
+			},
+			MaxUsers = Info.TopUsersMax or 4,
+		})
+
+		local Detail = Window:AddHiddenTab({
+			Name = Info.DetailTabName or "Dashboard Details",
+			Icon = Info.DetailTabIcon or "panel-top-open",
+			Description = Info.DetailTabDescription or "Dashboard detail tab",
+		})
+		local DetailGroup = Detail:AddLeftGroup(Info.DetailGroupTitle or "Detail Players")
+		DetailGroup:AddPlayerCard({
+			Player = Info.Player or LocalPlayer,
+			Height = 120,
+			Footer = "Opened from a hidden dashboard card",
+		})
+		DetailGroup:AddTopUserBox({
+			Title = "Top User Box",
+			Subtitle = "This tab is not shown in the tab holder",
+			Users = Info.TopUsers or {
+				{
+					Name = LocalPlayer.Name,
+					DisplayName = LocalPlayer.DisplayName,
+					UserId = LocalPlayer.UserId,
+					Score = 100,
+				},
+			},
+			MaxUsers = Info.TopUsersMax or 5,
+		})
+		DetailGroup:AddButton({
+			Text = "Back to Dashboard",
+			Icon = "arrow-left",
+			Callback = function()
+				Dashboard:Show()
+			end,
+		})
+
+		Dashboard:AddCard({
+			Side = IsObsidian and 2 or 1,
+			Title = Info.DetailCardTitle or "Open hidden player details",
+			Desc = Info.DetailCardDescription or "Opens a tab that is not shown in the tab holder.",
+			Icon = "external-link",
+			Height = Info.DetailCardHeight or 84,
+			BarHeight = Info.DetailCardBarHeight or 84,
+			BottomBarTransparency = Info.DetailCardTransparency or 0.12,
+			LayoutOrder = Info.DetailCardLayoutOrder or -10,
+			TargetTab = Detail,
+			StrokeColor = "AccentColor",
+			StrokeTransparency = 0.35,
+			PreviewColor = "AccentColor",
+			Gradient = {
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 0.72),
+					NumberSequenceKeypoint.new(1, 0.94),
+				}),
+				Rotation = 25,
+			},
+		})
+
+		return Dashboard
 	end
 
 	self._Window = Window
@@ -3426,7 +6153,7 @@ function Library:CreateWindow(Options)
 			return
 		end
 		Main.Visible = true
-		Tween(Main, 0.3, {BackgroundTransparency = IsObsidian and 0 or 0.3})
+		Tween(Main, 0.3, {BackgroundTransparency = 0.3})
 		Tween(MainScale, 0.3, {Scale = M.Scale})
 		Library:SetSnowEnabled(Library.SnowEnabled)
 	end

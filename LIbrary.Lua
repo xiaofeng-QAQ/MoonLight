@@ -614,7 +614,7 @@ function Library:CreateKeybindPanel(Info)
 		Name = "KeybindQuickPanel",
 		Parent = Host,
 		BackgroundColor3 = self.Theme.Background,
-		BackgroundTransparency = 0.18,
+		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		Position = Info.Position or UDim2.new(0.5, -(Width / 2), 0.5, -120),
 		Size = UDim2.fromOffset(Width, HeaderHeight + Padding * 2),
@@ -632,8 +632,9 @@ function Library:CreateKeybindPanel(Info)
 			Color = self.Theme.GradientColorSequence,
 			Rotation = self.Theme.GradientRotation,
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.45),
-				NumberSequenceKeypoint.new(1, 0.82),
+				NumberSequenceKeypoint.new(0, 0.3),
+				NumberSequenceKeypoint.new(0.5, 0.55),
+				NumberSequenceKeypoint.new(1, 0.35),
 			}),
 		}),
 	})
@@ -846,6 +847,7 @@ function Library:CreateKeybindPanel(Info)
 	self.KeybindPanel = PanelObj
 	return PanelObj
 end
+
 
 function Library:SetSnowEnabled(State)
 	State = State and true or false
@@ -2143,11 +2145,11 @@ function Library:CreateWindow(Options)
 		Parent = Main,
 		Color = Theme.GradientColorSequence,
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.55),
-			NumberSequenceKeypoint.new(0.18, 0.85),
-			NumberSequenceKeypoint.new(0.42, 1),
-			NumberSequenceKeypoint.new(0.7, 0.9),
-			NumberSequenceKeypoint.new(1, 0.75),
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0.2, 0.5),
+			NumberSequenceKeypoint.new(0.45, 0.6),
+			NumberSequenceKeypoint.new(0.72, 0.45),
+			NumberSequenceKeypoint.new(1, 0.3),
 		}),
 		Rotation = 55,
 	})
@@ -2167,9 +2169,9 @@ function Library:CreateWindow(Options)
 		New("UIGradient", {
 			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
 			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.75),
-				NumberSequenceKeypoint.new(0.5, 0.2),
-				NumberSequenceKeypoint.new(1, 0.9),
+				NumberSequenceKeypoint.new(0, 0.6),
+				NumberSequenceKeypoint.new(0.5, 0.15),
+				NumberSequenceKeypoint.new(1, 0.7),
 			}),
 			Rotation = 90,
 		}),
@@ -2944,6 +2946,14 @@ function Library:CreateWindow(Options)
 		if Library._Window == Window then
 			Library._Window = nil
 		end
+		if Library.KeybindPanel then
+			pcall(function()
+				Library.KeybindPanel:Destroy()
+			end)
+			Library.KeybindPanel = nil
+		end
+		Library._KeybindQuickToggles = nil
+		Library._KeybindQuickRows = nil
 	end
 
 	function Library:Toggle()
@@ -3493,6 +3503,9 @@ function Library:CreateWindow(Options)
 					Value = NewValue and true or false
 					self.Value = Value
 					Render()
+					if self.KeybindQuick then
+						Library:_SyncKeybindQuick(self)
+					end
 					if not Silent then
 						task.spawn(Callback, Value)
 					end
@@ -3516,7 +3529,6 @@ function Library:CreateWindow(Options)
 					if Library.KeybindEnabled and (not Library.KeybindPanel or not Library.KeybindPanel.Frame or not Library.KeybindPanel.Frame.Parent) then
 						pcall(function()
 							Library:CreateKeybindPanel()
-							Library.KeybindPanel:SetVisible(true)
 						end)
 					end
 				end
@@ -6404,6 +6416,17 @@ function Library:CreateWindow(Options)
 	end)
 
 	task.delay(3, FinishLoad)
+
+	if self.KeybindEnabled then
+		pcall(function()
+			if not self.KeybindPanel or not self.KeybindPanel.Frame or not self.KeybindPanel.Frame.Parent then
+				self:CreateKeybindPanel()
+			end
+			if self.KeybindPanel then
+				self.KeybindPanel:SetVisible(true)
+			end
+		end)
+	end
 
 	return Window
 end

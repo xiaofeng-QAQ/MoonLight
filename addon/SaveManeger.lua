@@ -156,9 +156,10 @@ function SaveManager:LoadAutoloadConfig()
 	end
 end
 
-function SaveManager:BuildConfigSection(Tab)
+function SaveManager:BuildConfigSection(Tab, Options)
 	if not self.Library then return end
-	local Group = Tab:CreateGroup("Save Manager")
+	Options = Options or {}
+	local Group = Tab:CreateGroup(Options.Title or "Save Manager", {Side = Options.Side or 2})
 	local Selected = ""
 
 	Group:AddTextbox({

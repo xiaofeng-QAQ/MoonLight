@@ -100,12 +100,16 @@ local function ComputeMetrics(Style)
 	local Viewport = GetViewport()
 
 	if Style == ObsidianStyle then
-		local MaxX = math.max(1, Viewport.X - 64)
-		local MaxY = math.max(1, Viewport.Y - 64)
-		local MinW = math.min(480, MaxX)
-		local MinH = math.min(IsMobile and 240 or 360, MaxY)
-		local Width = math.clamp(720, MinW, MaxX)
-		local Height = math.clamp(600, MinH, MaxY)
+		local Width, Height
+		if IsMobile then
+			Width = math.clamp(Viewport.X * 0.94, 320, 720)
+			Height = math.clamp(Viewport.Y * 0.78, 300, 640)
+			Width = math.min(Width, math.max(200, Viewport.X - 16))
+			Height = math.min(Height, math.max(200, Viewport.Y - 24))
+		else
+			Width = math.clamp(720, 480, math.max(1, Viewport.X - 64))
+			Height = math.clamp(600, 360, math.max(1, Viewport.Y - 64))
+		end
 		local Scale = 1
 
 		return {
@@ -136,11 +140,11 @@ local function ComputeMetrics(Style)
 	local Width, Height
 	if IsMobile then
 		Width = math.clamp(Viewport.X * 0.94, 340, 720)
-		Height = math.clamp(Viewport.Y * 0.92, 380, 780)
+		Height = math.clamp(Viewport.Y * 0.78, 360, 640)
 		Width = math.min(Width, math.max(200, Viewport.X - 16))
 		Height = math.min(Height, math.max(200, Viewport.Y - 24))
 	else
-		Width, Height = 600, 440
+		Width, Height = 600, 400
 	end
 
 	return {
@@ -534,7 +538,305 @@ end
 function Library:SetKeybindEnabled(State)
 	State = State ~= false
 	self.KeybindEnabled = State
+	if not State and self.KeybindPanel then
+		self.KeybindPanel:SetVisible(false)
+	end
 	return State
+end
+
+function Library:_SyncKeybindQuick(Toggle)
+	if not self._KeybindQuickRows then
+		return
+	end
+	local Row = self._KeybindQuickRows[Toggle]
+	if Row then
+		Row.Check.TextTransparency = Toggle.Value and 0 or 0.75
+		Row.Check.TextColor3 = Toggle.Value and self.Theme.Accent or self.Theme.TextDark
+		Row.Label.TextTransparency = Toggle.Value and 0 or 0.42
+	end
+end
+
+function Library:ToggleKeybindPanel()
+	local Panel = self.KeybindPanel
+	if not Panel then
+		return false
+	end
+	local Target = not Panel.Visible
+	Panel:SetVisible(Target)
+	return Target
+end
+
+function Library:CreateKeybindPanel(Info)
+	Info = Info or {}
+	if self.KeybindPanel and self.KeybindPanel.Frame and self.KeybindPanel.Frame.Parent then
+		self.KeybindPanel:Destroy()
+	end
+
+	local IsMobile = self.IsMobile
+	local Width = Info.Width or (IsMobile and 230 or 210)
+	local MaxRows = Info.MaxRows or 7
+	local RowHeight = Info.RowHeight or 26
+	local HeaderHeight = 32
+	local Padding = 8
+	local Theme = self.Theme
+	local LibraryRef = self
+	local CreateIcon = self.CreateIcon
+	local AddThemeObject = function(Object, Properties)
+		return LibraryRef:AddThemeObject(Object, Properties)
+	end
+
+	local Host = self.ScreenGui
+	if not Host or not Host.Parent then
+		Host = New("ScreenGui", {
+			Name = "MoonLightKeybindPanelHost",
+			ResetOnSpawn = false,
+			DisplayOrder = 1001,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		})
+		pcall(function()
+			Host.Parent = (gethui and gethui()) or game:GetService("CoreGui")
+		end)
+		if not Host.Parent then
+			Host.Parent = LocalPlayer:WaitForChild("PlayerGui")
+		end
+		self._KeybindPanelHost = Host
+	end
+
+	local Panel = New("CanvasGroup", {
+		Name = "KeybindQuickPanel",
+		Parent = Host,
+		BackgroundColor3 = self.Theme.Background,
+		BackgroundTransparency = 0.18,
+		BorderSizePixel = 0,
+		Position = Info.Position or UDim2.new(0.5, -(Width / 2), 0.5, -120),
+		Size = UDim2.fromOffset(Width, HeaderHeight + Padding * 2),
+		Visible = false,
+		ZIndex = 50,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, 12)}),
+		New("UIStroke", {
+			Color = self.Theme.Outline,
+			Thickness = 1,
+			Transparency = 0.25,
+			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+		}),
+		New("UIGradient", {
+			Color = self.Theme.GradientColorSequence,
+			Rotation = self.Theme.GradientRotation,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.45),
+				NumberSequenceKeypoint.new(1, 0.82),
+			}),
+		}),
+	})
+	self:AddThemeObject(Panel, {BackgroundColor3 = "Background"})
+	self:AddThemeObject(Panel:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
+	self:AddThemeObject(Panel:FindFirstChildWhichIsA("UIGradient"), {Color = "GradientColorSequence", Rotation = "GradientRotation"})
+
+	local Header = New("TextButton", {
+		Name = "Header",
+		Parent = Panel,
+		BackgroundColor3 = self.Theme.Accent,
+		BackgroundTransparency = 0.78,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, HeaderHeight),
+		Text = "",
+		AutoButtonColor = false,
+		ZIndex = 51,
+	})
+	New("UICorner", {Parent = Header, CornerRadius = UDim.new(0, 12)})
+
+	local Icon = self.CreateIcon and self:CreateIcon(Header, Info.Icon or "keyboard", 15, self.Theme.Accent, 11)
+	if Icon then
+		Icon.AnchorPoint = Vector2.new(0, 0.5)
+		Icon.Position = UDim2.new(0, 11, 0.5, 0)
+	end
+
+	local TitleLabel = New("TextLabel", {
+		Name = "Title",
+		Parent = Header,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(32, 0),
+		Size = UDim2.new(1, -72, 1, 0),
+		Font = Info.Font or Enum.Font.GothamBold,
+		TextSize = 13,
+		Text = Info.Title or "Quick Keys",
+		TextColor3 = self.Theme.Text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		ZIndex = 52,
+	})
+	self:AddThemeObject(TitleLabel, {TextColor3 = "Text"})
+
+	local CloseBtn = New("TextButton", {
+		Name = "Close",
+		Parent = Header,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = self.Theme.Accent,
+		BackgroundTransparency = 0.7,
+		BorderSizePixel = 0,
+		Font = Info.Font or Enum.Font.Gotham,
+		TextSize = 12,
+		Text = "×",
+		TextColor3 = self.Theme.Text,
+		ZIndex = 53,
+	}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+
+	local List = New("ScrollingFrame", {
+		Name = "QuickList",
+		Parent = Panel,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(Padding, HeaderHeight + Padding),
+		Size = UDim2.new(1, -Padding * 2, 1, -(HeaderHeight + Padding * 2)),
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 2,
+		ScrollBarImageColor3 = self.Theme.Accent,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ClipsDescendants = true,
+		ZIndex = 51,
+	})
+	New("UIListLayout", {Parent = List, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5)})
+
+	local PanelObj = {Frame = Panel, Host = Host, List = List, Title = TitleLabel, Visible = false}
+	local QuickRows = {}
+	self._KeybindQuickRows = QuickRows
+
+	local function RefreshSize()
+		local Rows = Library._KeybindQuickToggles or {}
+		local Count = math.max(1, math.min(MaxRows, #Rows))
+		local Height = HeaderHeight + Padding * 2 + Count * (RowHeight + 5)
+		Panel.Size = UDim2.fromOffset(Width, Height)
+		List.Size = UDim2.new(1, -Padding * 2, 1, -(HeaderHeight + Padding * 2))
+	end
+
+	function PanelObj:Rebuild()
+		for _, Child in ipairs(List:GetChildren()) do
+			if Child:IsA("GuiObject") then
+				Child:Destroy()
+			end
+		end
+		if self._KeybindQuickRows then
+			for K in pairs(self._KeybindQuickRows) do
+				self._KeybindQuickRows[K] = nil
+			end
+		else
+			self._KeybindQuickRows = {}
+		end
+		for Index, Toggle in ipairs(Library._KeybindQuickToggles or {}) do
+			local Row = New("TextButton", {
+				Name = "Quick_" .. tostring(Toggle.KeybindQuickText or Index),
+				Parent = List,
+				BackgroundColor3 = Theme.Inline,
+				BackgroundTransparency = 0.35,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, RowHeight),
+				Text = "",
+				AutoButtonColor = false,
+				LayoutOrder = Index,
+				ZIndex = 52,
+			}, {
+				New("UICorner", {CornerRadius = UDim.new(0, 7)}),
+				New("UIStroke", {
+					Color = Theme.ElementStroke,
+					Thickness = 1,
+					Transparency = 0.45,
+				}),
+			})
+			AddThemeObject(Row, {BackgroundColor3 = "Inline"})
+
+			local RowIcon = nil
+			if Toggle.KeybindQuickIcon then
+				RowIcon = CreateIcon and CreateIcon(Row, Toggle.KeybindQuickIcon, 13, Theme.Accent, 9)
+				if RowIcon then
+					RowIcon.AnchorPoint = Vector2.new(0, 0.5)
+					RowIcon.Position = UDim2.new(0, 9, 0.5, 0)
+					RowIcon.ZIndex = 53
+				end
+			end
+
+			local TextX = RowIcon and 28 or 10
+			local RowLabel = New("TextLabel", {
+				Name = "Label",
+				Parent = Row,
+				BackgroundTransparency = 1,
+				Position = UDim2.fromOffset(TextX, 0),
+				Size = UDim2.new(1, -(TextX + 24), 1, 0),
+				Font = Info.Font or Enum.Font.Gotham,
+				TextSize = 12,
+				Text = tostring(Toggle.KeybindQuickText or ""),
+				TextColor3 = Theme.Text,
+				TextTransparency = Toggle.Value and 0 or 0.42,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 53,
+			})
+			AddThemeObject(RowLabel, {TextColor3 = "Text"})
+
+			local RowCheck = New("TextLabel", {
+				Name = "Check",
+				Parent = Row,
+				AnchorPoint = Vector2.new(1, 0.5),
+				BackgroundTransparency = 1,
+				Position = UDim2.new(1, -9, 0.5, 0),
+				Size = UDim2.fromOffset(14, 14),
+				Font = Info.Font or Enum.Font.GothamBold,
+				TextSize = 11,
+				Text = "●",
+				TextColor3 = Toggle.Value and Theme.Accent or Theme.TextDark,
+				TextTransparency = Toggle.Value and 0 or 0.75,
+				ZIndex = 53,
+			})
+			AddThemeObject(RowCheck, {TextColor3 = "AccentColor"})
+
+			QuickRows[Toggle] = {Row = Row, Label = RowLabel, Check = RowCheck}
+
+			Row.MouseButton1Click:Connect(function()
+				Toggle:SetValue(not Toggle.Value)
+			end)
+		end
+		RefreshSize()
+	end
+
+	function PanelObj:SetVisible(State)
+		State = State ~= false
+		self.Visible = State
+		Panel.Visible = State
+		if State then
+			self:Rebuild()
+			Tween(Panel, 0.18, {GroupTransparency = 0})
+		else
+			Tween(Panel, 0.16, {GroupTransparency = 1})
+		end
+	end
+
+	function PanelObj:SetTitle(Text)
+		TitleLabel.Text = tostring(Text or "Quick Keys")
+	end
+
+	function PanelObj:Destroy()
+		if Panel.Parent then
+			Panel:Destroy()
+		end
+		if LibraryRef._KeybindPanelHost and LibraryRef._KeybindPanelHost.Parent and LibraryRef.ScreenGui ~= LibraryRef._KeybindPanelHost then
+			LibraryRef._KeybindPanelHost:Destroy()
+		end
+		LibraryRef._KeybindPanelHost = nil
+		LibraryRef.KeybindPanel = nil
+		LibraryRef._KeybindQuickRows = nil
+	end
+
+	CloseBtn.MouseButton1Click:Connect(function()
+		PanelObj:SetVisible(false)
+	end)
+
+	MakeDraggable(Header, Panel, self)
+	PanelObj:Rebuild()
+	self.KeybindPanel = PanelObj
+	return PanelObj
 end
 
 function Library:SetSnowEnabled(State)
@@ -3172,6 +3474,14 @@ function Library:CreateWindow(Options)
 				end)
 
 				self:RegisterFlag(Flag, ToggleObj)
+				if Info.KeybindQuick == true or Info.KeybindQuick == nil and Info.Quick == true then
+					ToggleObj.KeybindQuick = true
+					ToggleObj.KeybindQuickText = Text
+					ToggleObj.KeybindQuickIcon = Info.Icon
+					Library._KeybindQuickToggles = Library._KeybindQuickToggles or {}
+					table.insert(Library._KeybindQuickToggles, ToggleObj)
+					Library:_SyncKeybindQuick(ToggleObj)
+				end
 				return ToggleObj
 			end
 
@@ -5988,9 +6298,20 @@ function Library:CreateWindow(Options)
 		if Library._Window ~= Window or Window._Destroyed then
 			return
 		end
-		if Library.KeybindEnabled and Input.KeyCode == Library.ToggleKeybind then
-			Library:Toggle()
+		if not Library.KeybindEnabled or Input.KeyCode ~= Library.ToggleKeybind then
+			return
 		end
+		if Library.KeybindPanel then
+			local Target = not Library.KeybindPanel.Visible
+			Library.KeybindPanel:SetVisible(Target)
+			return
+		end
+		Library:CreateKeybindPanel()
+		if Library.KeybindPanel then
+			Library.KeybindPanel:SetVisible(true)
+			return
+		end
+		Library:Toggle()
 	end))
 
 	if MobileButton then

@@ -78,14 +78,14 @@ local Library = {
 	Style = MoonlightStyle,
 	SnowEnabled = true,
 	Theme = {
-		Background = Color3.fromRGB(12, 12, 18),
-		PageBackground = Color3.fromRGB(9, 9, 16),
-		Outline = Color3.fromRGB(65, 65, 95),
-		Inline = Color3.fromRGB(30, 30, 44),
-		ElementBackground = Color3.fromRGB(22, 22, 33),
-		ElementStroke = Color3.fromRGB(60, 60, 88),
-		Text = Color3.fromRGB(235, 235, 248),
-		TextDark = Color3.fromRGB(140, 140, 165),
+		Background = Color3.fromRGB(255, 255, 255),
+		PageBackground = Color3.fromRGB(245, 245, 250),
+		Outline = Color3.fromRGB(205, 205, 218),
+		Inline = Color3.fromRGB(255, 255, 255),
+		ElementBackground = Color3.fromRGB(240, 240, 248),
+		ElementStroke = Color3.fromRGB(215, 215, 228),
+		Text = Color3.fromRGB(28, 28, 40),
+		TextDark = Color3.fromRGB(110, 110, 130),
 		Accent = Color3.fromRGB(139, 92, 246),
 		AccentDark = Color3.fromRGB(109, 62, 216),
 		BackgroundImage = "",
@@ -363,6 +363,14 @@ local function New(ClassName, Properties, Children)
 	for _, Child in ipairs(Children or {}) do
 		Child.Parent = Object
 	end
+	if ClassName == "TextLabel" or ClassName == "TextButton" then
+		local HasText = Object.Text ~= nil and Object.Text ~= ""
+		local Stroke = Object.TextStrokeTransparency
+		if HasText and (Stroke == nil or Stroke >= 0.999) then
+			Object.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
+			Object.TextStrokeTransparency = 0.35
+		end
+	end
 	return Object
 end
 
@@ -550,9 +558,9 @@ function Library:_SyncKeybindQuick(Toggle)
 	end
 	local Row = self._KeybindQuickRows[Toggle]
 	if Row then
-		Row.Check.TextTransparency = Toggle.Value and 0 or 0.75
+		Row.Check.TextTransparency = Toggle.Value and 0 or 0.45
 		Row.Check.TextColor3 = Toggle.Value and self.Theme.Accent or self.Theme.TextDark
-		Row.Label.TextTransparency = Toggle.Value and 0 or 0.42
+		Row.Label.TextTransparency = Toggle.Value and 0 or 0.15
 	end
 end
 
@@ -731,7 +739,7 @@ function Library:CreateKeybindPanel(Info)
 				Name = "Quick_" .. tostring(Toggle.KeybindQuickText or Index),
 				Parent = List,
 				BackgroundColor3 = Theme.Inline,
-				BackgroundTransparency = 0.35,
+				BackgroundTransparency = 0.15,
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, RowHeight),
 				Text = "",
@@ -769,7 +777,7 @@ function Library:CreateKeybindPanel(Info)
 				TextSize = 12,
 				Text = tostring(Toggle.KeybindQuickText or ""),
 				TextColor3 = Theme.Text,
-				TextTransparency = Toggle.Value and 0 or 0.42,
+				TextTransparency = Toggle.Value and 0 or 0.15,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				ZIndex = 53,
@@ -787,7 +795,7 @@ function Library:CreateKeybindPanel(Info)
 				TextSize = 11,
 				Text = "●",
 				TextColor3 = Toggle.Value and Theme.Accent or Theme.TextDark,
-				TextTransparency = Toggle.Value and 0 or 0.75,
+				TextTransparency = Toggle.Value and 0 or 0.45,
 				ZIndex = 53,
 			})
 			AddThemeObject(RowCheck, {TextColor3 = "AccentColor"})
@@ -1092,8 +1100,8 @@ function KeySystem:Build()
 
 	local Overlay = New("Frame", {
 		Parent = ScreenGui,
-		BackgroundColor3 = Color3.fromRGB(3, 3, 7),
-		BackgroundTransparency = 0.45,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 1,
@@ -1106,7 +1114,7 @@ function KeySystem:Build()
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(PanelWidth, PanelHeight),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.22,
+		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		ZIndex = 2,
@@ -2118,7 +2126,7 @@ function Library:CreateWindow(Options)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = MainSize,
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		Visible = false,
 		ClipsDescendants = true,
@@ -2135,13 +2143,37 @@ function Library:CreateWindow(Options)
 		Parent = Main,
 		Color = Theme.GradientColorSequence,
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.92),
-			NumberSequenceKeypoint.new(0.4, 1),
-			NumberSequenceKeypoint.new(1, 0.9),
+			NumberSequenceKeypoint.new(0, 0.55),
+			NumberSequenceKeypoint.new(0.18, 0.85),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.7, 0.9),
+			NumberSequenceKeypoint.new(1, 0.75),
 		}),
-		Rotation = Theme.GradientRotation,
+		Rotation = 55,
 	})
 	self:AddThemeObject(MainGradient, {Color = "GradientColorSequence", Rotation = "GradientRotation"})
+
+	local Specular = New("Frame", {
+		Name = "LiquidSpecular",
+		Parent = Main,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.7,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0.38, 0),
+		Position = UDim2.new(0, 0, 0, 0),
+		ZIndex = 1,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, M.Corner)}),
+		New("UIGradient", {
+			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.75),
+				NumberSequenceKeypoint.new(0.5, 0.2),
+				NumberSequenceKeypoint.new(1, 0.9),
+			}),
+			Rotation = 90,
+		}),
+	})
 
 	local BackgroundImageLabel = New("ImageLabel", {
 		Name = "BackgroundImage",
@@ -2724,8 +2756,8 @@ function Library:CreateWindow(Options)
 
 	local Loader = New("Frame", {
 		Parent = ScreenGui,
-		BackgroundColor3 = Color3.fromRGB(5, 5, 9),
-		BackgroundTransparency = 0.05,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.15,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 100,
 	})
@@ -2773,7 +2805,7 @@ function Library:CreateWindow(Options)
 		Font = M.Font,
 		TextSize = 12,
 		Text = "Loading interface...",
-		TextColor3 = Color3.fromRGB(140, 140, 165),
+		TextColor3 = Color3.fromRGB(110, 110, 130),
 	})
 
 	local Orbit = New("Frame", {
@@ -2927,7 +2959,7 @@ function Library:CreateWindow(Options)
 		if Library.Open then
 			Library:SetBlur(true)
 			Main.Visible = true
-			Tween(Main, 0.24, {BackgroundTransparency = 0.3})
+			Tween(Main, 0.24, {BackgroundTransparency = 0.5})
 			Tween(MainScale, 0.24, {Scale = M.Scale})
 		else
 			Library:SetBlur(false)
@@ -3230,7 +3262,7 @@ function Library:CreateWindow(Options)
 				GroupFrame = New("Frame", {
 					Parent = ParentColumn,
 					BackgroundColor3 = Theme.Background,
-					BackgroundTransparency = 0.45,
+					BackgroundTransparency = 0.6,
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, 0, 0, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
@@ -3317,7 +3349,7 @@ function Library:CreateWindow(Options)
 				GroupFrame = New("Frame", {
 					Parent = TabPage,
 					BackgroundColor3 = Theme.Background,
-					BackgroundTransparency = 0.45,
+					BackgroundTransparency = 0.6,
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, 0, 0, 0),
 					AutomaticSize = Enum.AutomaticSize.Y,
@@ -3481,6 +3513,12 @@ function Library:CreateWindow(Options)
 					Library._KeybindQuickToggles = Library._KeybindQuickToggles or {}
 					table.insert(Library._KeybindQuickToggles, ToggleObj)
 					Library:_SyncKeybindQuick(ToggleObj)
+					if Library.KeybindEnabled and (not Library.KeybindPanel or not Library.KeybindPanel.Frame or not Library.KeybindPanel.Frame.Parent) then
+						pcall(function()
+							Library:CreateKeybindPanel()
+							Library.KeybindPanel:SetVisible(true)
+						end)
+					end
 				end
 				return ToggleObj
 			end
@@ -4573,7 +4611,7 @@ function Library:CreateWindow(Options)
 					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 6)}),
-					New("UIStroke", {Color = Color3.fromRGB(240, 240, 255), Thickness = 1, Transparency = 0.5}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.4}),
 				})
 
 				local Picker = New("Frame", {
@@ -6338,7 +6376,7 @@ function Library:CreateWindow(Options)
 			return
 		end
 		Main.Visible = true
-		Tween(Main, 0.3, {BackgroundTransparency = 0.3})
+		Tween(Main, 0.3, {BackgroundTransparency = 0.5})
 		Tween(MainScale, 0.3, {Scale = M.Scale})
 		Library:SetSnowEnabled(Library.SnowEnabled)
 	end

@@ -71,6 +71,7 @@ local Library = {
 	Open = true,
 	IsLocked = false,
 	ToggleKeybind = Enum.KeyCode.RightShift,
+	KeybindEnabled = true,
 	Flags = {},
 	ThemeObjects = {},
 	Signals = {ThemeChanged = Signal.new()},
@@ -528,6 +529,12 @@ function Library:SetStyle(Name, Silent)
 		task.spawn(self.OnStyleChange, Normalized)
 	end
 	return true
+end
+
+function Library:SetKeybindEnabled(State)
+	State = State ~= false
+	self.KeybindEnabled = State
+	return State
 end
 
 function Library:SetSnowEnabled(State)
@@ -1689,6 +1696,7 @@ function Library:CreateWindow(Options)
 	local SubTitle = Options.SubTitle or "v" .. self.Version
 	local TitleIcon = Options.Icon or ""
 	self.ToggleKeybind = Options.Keybind or Enum.KeyCode.RightShift
+	self.KeybindEnabled = Options.KeybindEnabled ~= false
 	self.Theme.BackgroundImage = Options.BackgroundImage or self.Theme.BackgroundImage
 
 	local Style = self.Style
@@ -5970,150 +5978,6 @@ function Library:CreateWindow(Options)
 		})
 	end
 
-	function Window:AddDashboardTab(Info)
-		Info = Info or {}
-		local Dashboard = Window:CreateTab(Info.Name or "Dashboard", Info.Icon or "layout-dashboard")
-		local Overview = Dashboard:AddLeftGroup(Info.OverviewTitle or "Overview")
-		Overview:AddGlassPanel({
-			Title = Info.HubTitle or Info.Title or "Hub Overview",
-			Description = Info.HubDescription or Info.Text or "Welcome to your hub dashboard.",
-			Icon = Info.HubIcon or "sparkles",
-			Badge = Info.Badge or "LIVE",
-			Height = Info.BannerHeight or 112,
-			StrokeColor = Info.AccentColor,
-		})
-		Overview:AddPlayerCard({
-			Player = Info.Player or LocalPlayer,
-			Footer = Info.PlayerFooter or "Local player detail",
-			Height = Info.PlayerCardHeight or 112,
-		})
-		if Info.DiscordInvite then
-			Overview:AddButton({
-				Text = "Discord: " .. tostring(Info.DiscordInvite),
-				Icon = "message-circle",
-				Callback = function()
-					if type(setclipboard) == "function" then
-						setclipboard(tostring(Info.DiscordInvite))
-						Library:Notify({Title = "Copied", Content = "Discord invite copied.", Type = "Success"})
-					else
-						Library:Notify({Title = "Discord", Content = tostring(Info.DiscordInvite), Type = "Info"})
-					end
-				end,
-			})
-		end
-		if type(Info.Socials) == "table" then
-			for SocialName, SocialLink in pairs(Info.Socials) do
-				Overview:AddButton({
-					Text = tostring(SocialName) .. ": " .. tostring(SocialLink),
-					Icon = "link",
-					Callback = function()
-						if type(setclipboard) == "function" then
-							setclipboard(tostring(SocialLink))
-							Library:Notify({Title = "Copied", Content = tostring(SocialName) .. " link copied.", Type = "Success"})
-						else
-							Library:Notify({Title = tostring(SocialName), Content = tostring(SocialLink), Type = "Info"})
-						end
-					end,
-				})
-			end
-		end
-
-		local Stats = Dashboard:AddRightGroup(Info.StatsTitle or "Hub Stats")
-		local StatsPanel = Stats:AddGlassPanel({
-			Title = "Session overview",
-			Description = ("Tabs loaded: %d\nDevice: %s"):format(#Window.Tabs, tostring(Info.Device or (IsMobile and "Mobile" or "Desktop"))),
-			Icon = "monitor",
-			Badge = IsMobile and "MOBILE" or "DESKTOP",
-			Height = 92,
-		})
-		Stats:AddButton({
-			Text = "Refresh overview",
-			Callback = function()
-				StatsPanel:SetDescription(("Tabs loaded: %d\nDevice: %s"):format(#Window.Tabs, tostring(Info.Device or (IsMobile and "Mobile" or "Desktop"))))
-			end,
-		})
-		Stats:AddGraph({
-			Title = Info.GraphTitle or "Activity Graph",
-			Values = Info.GraphValues or {12, 18, 15, 26, 22, 34, 29, 41},
-			Height = Info.GraphHeight or 128,
-			GridLines = Info.GraphGridLines or 4,
-			Smooth = Info.GraphSmooth ~= false,
-			Area = Info.GraphArea ~= false,
-			Glow = Info.GraphGlow ~= false,
-			LineThickness = Info.GraphLineThickness or 3,
-			PointSize = Info.GraphPointSize or 5,
-		})
-		Stats:AddTopUserBox({
-			Title = Info.TopUsersTitle or "Top Users",
-			Subtitle = Info.TopUsersSubtitle or "Live dashboard ranking",
-			Users = Info.TopUsers or {
-				{
-					Name = LocalPlayer.Name,
-					DisplayName = LocalPlayer.DisplayName,
-					UserId = LocalPlayer.UserId,
-					Score = 100,
-				},
-			},
-			MaxUsers = Info.TopUsersMax or 4,
-		})
-
-		local Detail = Window:AddHiddenTab({
-			Name = Info.DetailTabName or "Dashboard Details",
-			Icon = Info.DetailTabIcon or "panel-top-open",
-			Description = Info.DetailTabDescription or "Dashboard detail tab",
-		})
-		local DetailGroup = Detail:AddLeftGroup(Info.DetailGroupTitle or "Detail Players")
-		DetailGroup:AddPlayerCard({
-			Player = Info.Player or LocalPlayer,
-			Height = 120,
-			Footer = "Opened from a hidden dashboard card",
-		})
-		DetailGroup:AddTopUserBox({
-			Title = "Top User Box",
-			Subtitle = "This tab is not shown in the tab holder",
-			Users = Info.TopUsers or {
-				{
-					Name = LocalPlayer.Name,
-					DisplayName = LocalPlayer.DisplayName,
-					UserId = LocalPlayer.UserId,
-					Score = 100,
-				},
-			},
-			MaxUsers = Info.TopUsersMax or 5,
-		})
-		DetailGroup:AddButton({
-			Text = "Back to Dashboard",
-			Icon = "arrow-left",
-			Callback = function()
-				Dashboard:Show()
-			end,
-		})
-
-		Dashboard:AddCard({
-			Side = IsObsidian and 2 or 1,
-			Title = Info.DetailCardTitle or "Open hidden player details",
-			Desc = Info.DetailCardDescription or "Opens a tab that is not shown in the tab holder.",
-			Icon = "external-link",
-			Height = Info.DetailCardHeight or 84,
-			BarHeight = Info.DetailCardBarHeight or 84,
-			BottomBarTransparency = Info.DetailCardTransparency or 0.12,
-			LayoutOrder = Info.DetailCardLayoutOrder or -10,
-			TargetTab = Detail,
-			StrokeColor = "AccentColor",
-			StrokeTransparency = 0.35,
-			PreviewColor = "AccentColor",
-			Gradient = {
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 0.72),
-					NumberSequenceKeypoint.new(1, 0.94),
-				}),
-				Rotation = 25,
-			},
-		})
-
-		return Dashboard
-	end
-
 	self._Window = Window
 	Library._Window = Window
 
@@ -6124,7 +5988,7 @@ function Library:CreateWindow(Options)
 		if Library._Window ~= Window or Window._Destroyed then
 			return
 		end
-		if Input.KeyCode == Library.ToggleKeybind then
+		if Library.KeybindEnabled and Input.KeyCode == Library.ToggleKeybind then
 			Library:Toggle()
 		end
 	end))

@@ -70,6 +70,19 @@ ThemeManager.BuiltInThemes = {
 		AccentDark = Color3.fromRGB(220, 110, 35),
 		BackgroundImage = "",
 	}),
+	Obsidian = Merge({
+		Background = Color3.fromRGB(15, 15, 15),
+		PageBackground = Color3.fromRGB(16, 16, 16),
+		Outline = Color3.fromRGB(40, 40, 40),
+		Inline = Color3.fromRGB(25, 25, 25),
+		ElementBackground = Color3.fromRGB(30, 30, 30),
+		ElementStroke = Color3.fromRGB(40, 40, 40),
+		Text = Color3.fromRGB(255, 255, 255),
+		TextDark = Color3.fromRGB(128, 128, 128),
+		Accent = Color3.fromRGB(125, 85, 255),
+		AccentDark = Color3.fromRGB(95, 60, 215),
+		BackgroundImage = "",
+	}),
 }
 
 function ThemeManager:SetLibrary(Library)
@@ -77,6 +90,8 @@ function ThemeManager:SetLibrary(Library)
 	local Saved = self:Load()
 	if Saved and self.BuiltInThemes[Saved] then
 		self:ApplyTheme(Saved)
+	elseif self.Library and self.Library.Style == "Obsidian" then
+		self:ApplyTheme("Obsidian")
 	else
 		self:ApplyTheme(self.CurrentTheme)
 	end
@@ -102,6 +117,7 @@ function ThemeManager:ApplyTheme(Name)
 		self.Library.Theme[Key] = Value
 	end
 	self.CurrentTheme = Name
+	self.Library.ActiveTheme = Name
 	self.Library:UpdateTheme()
 	if self.Library.Signals and self.Library.Signals.ThemeChanged then
 		self.Library.Signals.ThemeChanged:Fire(Name)

@@ -4960,6 +4960,7 @@ function Library:CreateWindow(Options)
 				local Value = Info.Default or Enum.KeyCode.Unknown
 				local Active = false
 				local Binding = false
+				local Quick = nil
 
 				local BindWidth = IsObsidian and 66 or (IsMobile and 84 or 76)
 				local ModeWidth = IsObsidian and 48 or (IsMobile and 60 or 52)
@@ -5011,6 +5012,12 @@ function Library:CreateWindow(Options)
 				local function Render()
 					Tween(BindBtn, 0.15, {TextColor3 = Active and Library.Theme.Accent or Library.Theme.TextDark})
 					Tween(BindStroke, 0.15, {Color = Active and Library.Theme.Accent or Library.Theme.ElementStroke})
+					if Quick then
+						Quick.Value = Active
+						if Library._SyncKeybindQuick then
+							Library:_SyncKeybindQuick(Quick)
+						end
+					end
 				end
 
 				BindBtn.MouseButton1Click:Connect(function()
@@ -5104,6 +5111,32 @@ function Library:CreateWindow(Options)
 				end
 
 				self:RegisterFlag(Flag, KeybindObj)
+
+				if Library.KeybindEnabled then
+					Quick = {
+						Value = Active,
+						KeybindQuickText = Text,
+						KeybindQuickIcon = Info.Icon,
+						_KeybindObj = KeybindObj,
+					}
+					function Quick:SetValue(NewValue)
+						Active = NewValue and true or false
+						Quick.Value = Active
+						Render()
+						if Mode ~= "Hold" then
+							task.spawn(Callback, Active)
+						end
+					end
+					Library._KeybindQuickToggles = Library._KeybindQuickToggles or {}
+					table.insert(Library._KeybindQuickToggles, Quick)
+					Library:_SyncKeybindQuick(Quick)
+					if Library.KeybindPanel then
+						pcall(function()
+							Library.KeybindPanel:Rebuild()
+						end)
+					end
+				end
+
 				return KeybindObj
 			end
 

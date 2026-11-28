@@ -101,13 +101,12 @@ local function SetIcon(ImageLabel, Name)
 	return true
 end
 
-local function CreateIcon(Parent, Name, Size, Color, ZIndex)
+local function CreateIcon(Parent, Name, Size, Color)
 	local Img = New("ImageLabel", {
 		Parent = Parent,
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(Size, Size),
 		ImageColor3 = Color or Color3.fromRGB(255, 255, 255),
-		ZIndex = ZIndex or 2,
 	})
 	if not SetIcon(Img, Name) then
 		Img:Destroy()
@@ -228,12 +227,12 @@ function Library:Notify(Info)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		GroupTransparency = 1,
 		LayoutOrder = -Id,
-		Position = UDim2.fromOffset(50, 0),
+		Position = UDim2.fromOffset(30, 0),
 	}, {
-		New("UICorner", {CornerRadius = UDim.new(0, 10)}),
+		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
 		New("UIStroke", {Color = self.Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
-		New("UIPadding", {PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}),
-		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8)}),
+		New("UIPadding", {PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}),
+		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6)}),
 	})
 	self:AddThemeObject(Card, {BackgroundColor3 = "Background"})
 	local CardStroke = Card:FindFirstChildWhichIsA("UIStroke")
@@ -244,7 +243,7 @@ function Library:Notify(Info)
 		Name = "ProgressBar",
 		BackgroundColor3 = self.Theme.Accent,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 24, 0, 2),
+		Size = UDim2.new(1, 20, 0, 2),
 		LayoutOrder = 2,
 	}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
 
@@ -255,12 +254,12 @@ function Library:Notify(Info)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 1,
 	}, {
-		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 3)}),
+		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2)}),
 	})
 
 	local HasIcon = false
 	if Info.Icon ~= false then
-		HasIcon = CreateIcon(Body, Info.Icon or "bell", 18, self.Theme.Accent) ~= nil
+		HasIcon = CreateIcon(Body, Info.Icon or "bell", 16, self.Theme.Accent) ~= nil
 	end
 	if HasIcon then
 		local IconImg = Body:FindFirstChildWhichIsA("ImageLabel")
@@ -271,10 +270,10 @@ function Library:Notify(Info)
 	local TitleLabel = New("TextLabel", {
 		Parent = Body,
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 16),
+		Size = UDim2.new(1, 0, 0, 14),
 		LayoutOrder = 2,
 		Font = Enum.Font.GothamBold,
-		TextSize = 13,
+		TextSize = 12,
 		Text = Info.Title or "Notification",
 		TextColor3 = self.Theme.Text,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -290,7 +289,7 @@ function Library:Notify(Info)
 			AutomaticSize = Enum.AutomaticSize.Y,
 			LayoutOrder = 3,
 			Font = Enum.Font.Gotham,
-			TextSize = 12,
+			TextSize = 11,
 			Text = Info.Content,
 			TextColor3 = self.Theme.TextDark,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -303,7 +302,7 @@ function Library:Notify(Info)
 	local function Close()
 		if Closed then return end
 		Closed = true
-		Tween(Card, 0.25, {GroupTransparency = 1, Position = UDim2.fromOffset(50, 0)})
+		Tween(Card, 0.25, {GroupTransparency = 1, Position = UDim2.fromOffset(30, 0)})
 		task.delay(0.28, function()
 			if Card.Parent then Card:Destroy() end
 		end)
@@ -312,11 +311,11 @@ function Library:Notify(Info)
 	local CloseBtn = New("TextButton", {
 		Parent = Card,
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -4, 0, 2),
-		Size = UDim2.fromOffset(18, 18),
+		Position = UDim2.new(1, -2, 0, 1),
+		Size = UDim2.fromOffset(16, 16),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham,
-		TextSize = 13,
+		TextSize = 12,
 		Text = "×",
 		TextColor3 = self.Theme.TextDark,
 	})
@@ -341,7 +340,9 @@ function Library:CreateWindow(Options)
 	local SubTitle = Options.SubTitle or "v" .. self.Version
 	local TitleIcon = Options.Icon or ""
 	self.ToggleKeybind = Options.Keybind or Enum.KeyCode.RightShift
-	self.Theme.BackgroundImage = Options.BackgroundImage or self.Theme.BackgroundImage
+	if Options.BackgroundImage then
+		self.Theme.BackgroundImage = Options.BackgroundImage
+	end
 
 	local ScreenGui = New("ScreenGui", {
 		Name = "MoonLight",
@@ -368,11 +369,11 @@ function Library:CreateWindow(Options)
 		Parent = ScreenGui,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -10, 0, 10),
-		Size = UDim2.fromOffset(IsMobile and 230 or 280, 0),
+		Size = UDim2.fromOffset(IsMobile and 200 or 240, 0),
 		BackgroundTransparency = 1,
 		AutomaticSize = Enum.AutomaticSize.Y,
 	}, {
-		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Right}),
+		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Right}),
 	})
 	self._NotifyGui = NotifyContainer
 
@@ -394,6 +395,7 @@ function Library:CreateWindow(Options)
 	})
 	self:AddThemeObject(Watermark, {BackgroundColor3 = "Background"})
 	self:AddThemeObject(Watermark:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
+	MakeDraggable(Watermark, Watermark, nil)
 
 	CreateIcon(Watermark, "moon", 14, self.Theme.Accent)
 
@@ -470,6 +472,7 @@ function Library:CreateWindow(Options)
 			})
 		end
 	end
+	self:SetSnowEnabled(true)
 
 	local MobileButton
 	if IsMobile then
@@ -659,7 +662,6 @@ function Library:CreateWindow(Options)
 		Parent = Main,
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, TopbarHeight),
-		ZIndex = 2,
 	})
 
 	MakeDraggable(Topbar, Main, Library)
@@ -674,7 +676,6 @@ function Library:CreateWindow(Options)
 			Size = UDim2.fromOffset(20, 20),
 			Image = TitleIcon,
 			ImageTransparency = 0,
-			ZIndex = 2,
 		})
 		TitleOffset = 36
 	end
@@ -689,7 +690,6 @@ function Library:CreateWindow(Options)
 		Text = Title,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 2,
 	}, {
 		New("UIGradient", {
 			Color = ColorSequence.new({
@@ -710,7 +710,6 @@ function Library:CreateWindow(Options)
 		Text = SubTitle,
 		TextColor3 = self.Theme.TextDark,
 		TextXAlignment = Enum.TextXAlignment.Right,
-		ZIndex = 2,
 	})
 	self:AddThemeObject(SubTitleLabel, {TextColor3 = "TextDark"})
 
@@ -725,7 +724,6 @@ function Library:CreateWindow(Options)
 			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
-			ZIndex = 2,
 		}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
 		local IconImg = CreateIcon(Btn, IconName, 12, self.Theme.TextDark)
 		local Fallback
@@ -800,7 +798,6 @@ function Library:CreateWindow(Options)
 		BackgroundColor3 = self.Theme.Outline,
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
-		ZIndex = 2,
 	})
 	New("Frame", {
 		Parent = Main,
@@ -809,7 +806,6 @@ function Library:CreateWindow(Options)
 		BackgroundColor3 = self.Theme.Accent,
 		BackgroundTransparency = 0.6,
 		BorderSizePixel = 0,
-		ZIndex = 2,
 	})
 
 	local Sidebar = New("Frame", {
@@ -819,7 +815,6 @@ function Library:CreateWindow(Options)
 		BackgroundColor3 = self.Theme.Background,
 		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
-		ZIndex = 2,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, 10)}),
 		New("UIStroke", {Color = self.Theme.Outline, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
@@ -834,7 +829,6 @@ function Library:CreateWindow(Options)
 		Position = UDim2.new(0, 16 + SidebarWidth, 0, TopbarHeight + 10),
 		Size = UDim2.new(1, -(SidebarWidth + 24), 1, -(TopbarHeight + 18)),
 		BackgroundTransparency = 1,
-		ZIndex = 2,
 	})
 
 	local ActiveTab = nil
@@ -852,12 +846,18 @@ function Library:CreateWindow(Options)
 			Main.Visible = true
 			Tween(Main, 0.28, {BackgroundTransparency = 0.3})
 			Tween(MainScale, 0.28, {Scale = 1})
+			if Lighting:FindFirstChild("MoonLightBlur") then
+				Lighting.MoonLightBlur.Size = 18
+			end
 		else
 			Tween(Main, 0.22, {BackgroundTransparency = 0.6})
 			local T = Tween(MainScale, 0.22, {Scale = 0.94})
 			T.Completed:Connect(function()
 				if not self.Open then Main.Visible = false end
 			end)
+			if Lighting:FindFirstChild("MoonLightBlur") then
+				Lighting.MoonLightBlur.Size = 0
+			end
 		end
 	end
 
@@ -912,7 +912,6 @@ function Library:CreateWindow(Options)
 			LayoutOrder = Order,
 			Text = "",
 			AutoButtonColor = false,
-			ZIndex = 2,
 		}, {New("UICorner", {CornerRadius = UDim.new(0, 7)})})
 
 		local Indicator = New("Frame", {
@@ -961,7 +960,6 @@ function Library:CreateWindow(Options)
 			ScrollBarThickness = IsMobile and 4 or 3,
 			ScrollBarImageColor3 = self.Theme.Accent,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
-			ZIndex = 2,
 		}, {
 			New("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}),
 			New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 14)}),
@@ -1022,7 +1020,6 @@ function Library:CreateWindow(Options)
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				LayoutOrder = 1,
-				ZIndex = 3,
 			}, {
 				New("UICorner", {CornerRadius = UDim.new(0, 10)}),
 				New("UIStroke", {Color = self.Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
@@ -1044,7 +1041,6 @@ function Library:CreateWindow(Options)
 				Text = " " .. tostring(Name) .. " ",
 				TextColor3 = self.Theme.Text,
 				TextXAlignment = Enum.TextXAlignment.Left,
-				ZIndex = 4,
 			})
 			self:AddThemeObject(GroupTitle, {TextColor3 = "Text", BackgroundColor3 = "PageBackground"})
 
@@ -1058,7 +1054,6 @@ function Library:CreateWindow(Options)
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, 0, 0, Height or RowHeight),
 					LayoutOrder = NextOrder(),
-					ZIndex = 4,
 				}, {New("UICorner", {CornerRadius = UDim.new(0, 6)})})
 				self:AddThemeObject(Root, {BackgroundColor3 = "ElementBackground"})
 				return Root
@@ -1076,7 +1071,6 @@ function Library:CreateWindow(Options)
 					TextColor3 = self.Theme.Text,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
-					ZIndex = 5,
 				})
 				self:AddThemeObject(Label, {TextColor3 = "Text"})
 				return Label
@@ -1105,7 +1099,6 @@ function Library:CreateWindow(Options)
 					BorderSizePixel = 0,
 					Text = "",
 					AutoButtonColor = false,
-					ZIndex = 5,
 				}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
 				local HolderStroke = New("UIStroke", {Parent = Holder, Color = Value and self.Theme.Accent or self.Theme.ElementStroke, Thickness = 1, Transparency = 0.3})
 				local Knob = New("Frame", {
@@ -1115,7 +1108,6 @@ function Library:CreateWindow(Options)
 					Size = UDim2.fromOffset(KnobSize, KnobSize),
 					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
 					BorderSizePixel = 0,
-					ZIndex = 6,
 				}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
 
 				local ToggleObj = {Type = "Toggle", Value = Value}
@@ -1164,7 +1156,6 @@ function Library:CreateWindow(Options)
 					LayoutOrder = NextOrder(),
 					Text = "",
 					AutoButtonColor = false,
-					ZIndex = 4,
 				}, {New("UICorner", {CornerRadius = UDim.new(0, 6)})})
 				self:AddThemeObject(Root, {BackgroundColor3 = "Inline"})
 
@@ -1176,7 +1167,6 @@ function Library:CreateWindow(Options)
 					TextSize = FontSize,
 					Text = Text,
 					TextColor3 = self.Theme.Text,
-					ZIndex = 5,
 				})
 				self:AddThemeObject(Label, {TextColor3 = "Text"})
 
@@ -1241,7 +1231,6 @@ function Library:CreateWindow(Options)
 					TextColor3 = self.Theme.Text,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
-					ZIndex = 5,
 				})
 				self:AddThemeObject(Label, {TextColor3 = "Text"})
 
@@ -1258,7 +1247,6 @@ function Library:CreateWindow(Options)
 					TextColor3 = self.Theme.Text,
 					ClearTextOnFocus = false,
 					PlaceholderText = "",
-					ZIndex = 5,
 				}, {New("UICorner", {CornerRadius = UDim.new(0, 4)})})
 				self:AddThemeObject(ValueBox, {BackgroundColor3 = "Inline", TextColor3 = "Text"})
 
@@ -1268,7 +1256,6 @@ function Library:CreateWindow(Options)
 					Size = UDim2.new(1, 0, 0, TrackH),
 					BackgroundColor3 = self.Theme.Inline,
 					BorderSizePixel = 0,
-					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(1, 0)}),
 					New("UIStroke", {Color = self.Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
@@ -1280,7 +1267,6 @@ function Library:CreateWindow(Options)
 					Size = UDim2.new(0, 0, 1, 0),
 					BackgroundColor3 = self.Theme.Accent,
 					BorderSizePixel = 0,
-					ZIndex = 6,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(1, 0)}),
 					New("UIGradient", {
@@ -1298,7 +1284,7 @@ function Library:CreateWindow(Options)
 					Size = UDim2.fromOffset(KnobSize, KnobSize),
 					BackgroundColor3 = self.Theme.Accent,
 					BorderSizePixel = 0,
-					ZIndex = 7,
+					ZIndex = 3,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(1, 0)}),
 					New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = 0.6}),
@@ -1309,7 +1295,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(0, -4, 1, -(TrackH + 16)),
 					Size = UDim2.new(1, 8, 0, TrackH + 20),
 					BackgroundTransparency = 1,
-					ZIndex = 8,
+					ZIndex = 5,
 				})
 
 				local function Format()
@@ -1412,7 +1398,6 @@ function Library:CreateWindow(Options)
 					Size = UDim2.new(1, 0, 0, RowHeight),
 					LayoutOrder = NextOrder(),
 					ClipsDescendants = true,
-					ZIndex = 4,
 				})
 
 				local Row = CreateRow(RowHeight)
@@ -1429,7 +1414,6 @@ function Library:CreateWindow(Options)
 					BorderSizePixel = 0,
 					Text = "",
 					AutoButtonColor = false,
-					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
 					New("UIStroke", {Color = self.Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
@@ -1447,7 +1431,6 @@ function Library:CreateWindow(Options)
 					TextColor3 = self.Theme.Text,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
-					ZIndex = 6,
 				})
 				self:AddThemeObject(SelectedLabel, {TextColor3 = "Text"})
 
@@ -1461,7 +1444,6 @@ function Library:CreateWindow(Options)
 					TextSize = 12,
 					Text = "›",
 					TextColor3 = self.Theme.TextDark,
-					ZIndex = 6,
 				})
 				Arrow.Rotation = 90
 				self:AddThemeObject(Arrow, {TextColor3 = "TextDark"})
@@ -1738,7 +1720,6 @@ function Library:CreateWindow(Options)
 					Size = UDim2.new(1, 0, 0, RowHeight),
 					LayoutOrder = NextOrder(),
 					ClipsDescendants = true,
-					ZIndex = 4,
 				})
 
 				local Row = CreateRow(RowHeight)
@@ -1754,7 +1735,6 @@ function Library:CreateWindow(Options)
 					BorderSizePixel = 0,
 					Text = "",
 					AutoButtonColor = false,
-					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
 					New("UIStroke", {Color = Color3.fromRGB(240, 240, 255), Thickness = 1, Transparency = 0.5}),
@@ -2084,7 +2064,6 @@ function Library:CreateWindow(Options)
 					Text = Value.Name ~= "Unknown" and Value.Name or "None",
 					TextColor3 = self.Theme.TextDark,
 					AutoButtonColor = false,
-					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
 					New("UIStroke", {Color = self.Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
@@ -2103,7 +2082,6 @@ function Library:CreateWindow(Options)
 					Text = Mode,
 					TextColor3 = self.Theme.TextDark,
 					AutoButtonColor = false,
-					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
 					New("UIStroke", {Color = self.Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
@@ -2223,7 +2201,6 @@ function Library:CreateWindow(Options)
 					PlaceholderColor3 = self.Theme.TextDark,
 					ClearTextOnFocus = false,
 					TextXAlignment = Enum.TextXAlignment.Left,
-					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
 					New("UIPadding", {PaddingLeft = UDim.new(0, 6)}),
@@ -2259,7 +2236,6 @@ function Library:CreateWindow(Options)
 					TextColor3 = self.Theme.Text,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = true,
-					ZIndex = 4,
 				})
 				self:AddThemeObject(Label, {TextColor3 = "Text"})
 				local LabelObj = {Type = "Label"}
@@ -2274,7 +2250,6 @@ function Library:CreateWindow(Options)
 					BackgroundTransparency = 1,
 					Size = UDim2.new(1, 0, 0, 6),
 					LayoutOrder = NextOrder(),
-					ZIndex = 4,
 				})
 				New("Frame", {
 					Parent = Root,
@@ -2284,7 +2259,6 @@ function Library:CreateWindow(Options)
 					BackgroundColor3 = self.Theme.Outline,
 					BackgroundTransparency = 0.5,
 					BorderSizePixel = 0,
-					ZIndex = 5,
 				})
 				local DividerObj = {Type = "Divider"}
 				function DividerObj:SetValue() end

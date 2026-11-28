@@ -96,10 +96,7 @@ for _, Preset in ipairs(GradientPresets) do
 		ElementStroke = TintBase(Base.ElementStroke, Preset.A, 0.25),
 		Accent = Preset.A,
 		AccentDark = Preset.B,
-		GradientColorSequence = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Preset.A),
-			ColorSequenceKeypoint.new(1, Preset.B),
-		}),
+		GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
 		GradientRotation = Preset.Rotation,
 	})
 end

@@ -616,7 +616,8 @@ function Library:CreateKeybindPanel(Info)
 		BackgroundColor3 = self.Theme.Background,
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
-		Position = Info.Position or UDim2.new(0.5, -(Width / 2), 0.5, -120),
+		Position = Info.Position or UDim2.new(1, -(Width / 2 + 20), 0.5, 0),
+		AnchorPoint = Vector2.new(1, 0.5),
 		Size = UDim2.fromOffset(Width, HeaderHeight + Padding * 2),
 		Visible = false,
 		ZIndex = 50,
@@ -6454,9 +6455,6 @@ function Library:CreateWindow(Options)
 		pcall(function()
 			if not self.KeybindPanel or not self.KeybindPanel.Frame or not self.KeybindPanel.Frame.Parent then
 				self:CreateKeybindPanel()
-			end
-			if self.KeybindPanel then
-				self.KeybindPanel:SetVisible(true)
 			end
 		end)
 	end

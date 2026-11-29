@@ -3,103 +3,56 @@ ThemeManager.Library = nil
 ThemeManager.CurrentTheme = "MoonLight"
 ThemeManager.ThemeFile = "MoonLight/theme.txt"
 
-local Base = {
-	Background = Color3.fromRGB(255, 255, 255),
-	PageBackground = Color3.fromRGB(245, 245, 250),
-	Outline = Color3.fromRGB(205, 205, 218),
-	Inline = Color3.fromRGB(255, 255, 255),
-	ElementBackground = Color3.fromRGB(240, 240, 248),
-	ElementStroke = Color3.fromRGB(215, 215, 228),
-	Text = Color3.fromRGB(28, 28, 40),
-	TextDark = Color3.fromRGB(110, 110, 130),
-	Accent = Color3.fromRGB(139, 92, 246),
-	AccentDark = Color3.fromRGB(109, 62, 216),
-	BackgroundImage = "",
-	GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
-	GradientRotation = 90,
-}
-
-local function Merge(Overrides)
-	local Result = {}
-	for Key, Value in pairs(Base) do
-		Result[Key] = Value
-	end
-	for Key, Value in pairs(Overrides) do
-		Result[Key] = Value
-	end
-	return Result
-end
-
 ThemeManager.BuiltInThemes = {
-	MoonLight = Base,
-	Midnight = Merge({
-		ElementStroke = Color3.fromRGB(200, 205, 230),
-		Accent = Color3.fromRGB(96, 120, 255),
-		AccentDark = Color3.fromRGB(70, 90, 220),
+	MoonLight = {
+		Background = Color3.fromRGB(255, 255, 255),
+		PageBackground = Color3.fromRGB(245, 245, 250),
+		Outline = Color3.fromRGB(205, 205, 218),
+		Inline = Color3.fromRGB(255, 255, 255),
+		ElementBackground = Color3.fromRGB(240, 240, 248),
+		ElementStroke = Color3.fromRGB(215, 215, 228),
+		Text = Color3.fromRGB(28, 28, 40),
+		TextDark = Color3.fromRGB(110, 110, 130),
+		Accent = Color3.fromRGB(139, 92, 246),
+		AccentDark = Color3.fromRGB(109, 62, 216),
 		BackgroundImage = "",
-	}),
-	Emerald = Merge({
-		ElementStroke = Color3.fromRGB(200, 225, 215),
-		Accent = Color3.fromRGB(52, 211, 153),
-		AccentDark = Color3.fromRGB(30, 160, 115),
-		BackgroundImage = "",
-	}),
-	Rose = Merge({
-		ElementStroke = Color3.fromRGB(230, 200, 215),
-		Accent = Color3.fromRGB(244, 114, 182),
-		AccentDark = Color3.fromRGB(210, 75, 145),
-		BackgroundImage = "",
-	}),
-	Sunset = Merge({
-		ElementStroke = Color3.fromRGB(230, 215, 200),
-		Accent = Color3.fromRGB(251, 146, 60),
-		AccentDark = Color3.fromRGB(220, 110, 35),
-		BackgroundImage = "",
-	}),
-}
-
-local GradientPresets = {
-	{Name = "Aurora", A = Color3.fromRGB(0, 255, 200), B = Color3.fromRGB(120, 80, 255), Rotation = 25},
-	{Name = "NeonPulse", A = Color3.fromRGB(255, 0, 180), B = Color3.fromRGB(0, 220, 255), Rotation = 45},
-	{Name = "Cyber", A = Color3.fromRGB(0, 255, 255), B = Color3.fromRGB(255, 0, 120), Rotation = 70},
-	{Name = "Ocean", A = Color3.fromRGB(0, 160, 255), B = Color3.fromRGB(0, 255, 200), Rotation = 15},
-	{Name = "Candy", A = Color3.fromRGB(255, 120, 200), B = Color3.fromRGB(120, 180, 255), Rotation = 30},
-	{Name = "Amethyst", A = Color3.fromRGB(160, 90, 255), B = Color3.fromRGB(255, 90, 220), Rotation = 60},
-	{Name = "Inferno", A = Color3.fromRGB(255, 80, 40), B = Color3.fromRGB(255, 180, 0), Rotation = 20},
-	{Name = "Glacier", A = Color3.fromRGB(140, 220, 255), B = Color3.fromRGB(80, 120, 255), Rotation = 50},
-	{Name = "Matrix", A = Color3.fromRGB(0, 255, 90), B = Color3.fromRGB(0, 120, 60), Rotation = 90},
-	{Name = "Sakura", A = Color3.fromRGB(255, 160, 200), B = Color3.fromRGB(255, 220, 240), Rotation = 35},
-	{Name = "Galaxy", A = Color3.fromRGB(80, 60, 255), B = Color3.fromRGB(255, 80, 200), Rotation = 65},
-	{Name = "Lava", A = Color3.fromRGB(255, 60, 0), B = Color3.fromRGB(120, 20, 0), Rotation = 10},
-	{Name = "Mint", A = Color3.fromRGB(120, 255, 200), B = Color3.fromRGB(60, 200, 160), Rotation = 40},
-	{Name = "Royal", A = Color3.fromRGB(90, 120, 255), B = Color3.fromRGB(180, 90, 255), Rotation = 55},
-	{Name = "Twilight", A = Color3.fromRGB(255, 120, 80), B = Color3.fromRGB(80, 80, 200), Rotation = 25},
-	{Name = "Plasma", A = Color3.fromRGB(255, 0, 120), B = Color3.fromRGB(80, 0, 255), Rotation = 75},
-	{Name = "Horizon", A = Color3.fromRGB(255, 200, 80), B = Color3.fromRGB(255, 80, 120), Rotation = 5},
-}
-
-local function TintBase(Color, Accent, Amount)
-	return Color3.new(
-		math.clamp(Color.R * (1 - Amount) + Accent.R * Amount, 0, 1),
-		math.clamp(Color.G * (1 - Amount) + Accent.G * Amount, 0, 1),
-		math.clamp(Color.B * (1 - Amount) + Accent.B * Amount, 0, 1)
-	)
-end
-
-for _, Preset in ipairs(GradientPresets) do
-	ThemeManager.BuiltInThemes[Preset.Name] = Merge({
-		Background = Base.Background,
-		PageBackground = Base.PageBackground,
-		Inline = Base.Inline,
-		ElementBackground = Base.ElementBackground,
-		Outline = TintBase(Base.Outline, Preset.A, 0.25),
-		ElementStroke = TintBase(Base.ElementStroke, Preset.A, 0.25),
-		Accent = Preset.A,
-		AccentDark = Preset.B,
 		GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
-		GradientRotation = Preset.Rotation,
-	})
-end
+		GradientRotation = 90,
+		GlassTransparency = 0.55,
+	},
+	Dark = {
+		Background = Color3.fromRGB(24, 26, 34),
+		PageBackground = Color3.fromRGB(18, 20, 27),
+		Outline = Color3.fromRGB(58, 62, 78),
+		Inline = Color3.fromRGB(38, 41, 52),
+		ElementBackground = Color3.fromRGB(44, 48, 60),
+		ElementStroke = Color3.fromRGB(70, 75, 92),
+		Text = Color3.fromRGB(235, 237, 245),
+		TextDark = Color3.fromRGB(150, 155, 172),
+		Accent = Color3.fromRGB(96, 165, 250),
+		AccentDark = Color3.fromRGB(59, 130, 246),
+		BackgroundImage = "",
+		GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
+		GradientRotation = 90,
+		GlassTransparency = 0.3,
+	},
+	Light = {
+		Background = Color3.fromRGB(255, 255, 255),
+		PageBackground = Color3.fromRGB(248, 249, 252),
+		Outline = Color3.fromRGB(215, 218, 228),
+		Inline = Color3.fromRGB(255, 255, 255),
+		ElementBackground = Color3.fromRGB(244, 245, 250),
+		ElementStroke = Color3.fromRGB(222, 225, 235),
+		Text = Color3.fromRGB(24, 24, 32),
+		TextDark = Color3.fromRGB(120, 124, 140),
+		Accent = Color3.fromRGB(37, 99, 235),
+		AccentDark = Color3.fromRGB(29, 78, 216),
+		BackgroundImage = "",
+		GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
+		GradientRotation = 90,
+		GlassTransparency = 0,
+	},
+}
 
 function ThemeManager:SetLibrary(Library)
 	self.Library = Library
@@ -170,7 +123,7 @@ function ThemeManager:BuildThemeSection(Tab, Options)
 	if not self.Library then return end
 	Options = Options or {}
 	local Group = Tab:CreateGroup(Options.Title or "Theme", {Side = Options.Side or 2})
-	Group:AddLabel("Pick a theme from the dropdown. Gradient presets apply instantly.")
+	Group:AddLabel("Pick a theme from the dropdown. Changes apply instantly.")
 	self.ThemeDropdown = Group:AddDropdown({
 		Text = "Theme",
 		Values = self:GetThemeList(),
@@ -178,14 +131,6 @@ function ThemeManager:BuildThemeSection(Tab, Options)
 		Flag = "MoonLight_Theme",
 		Callback = function(Value)
 			self:ApplyTheme(Value)
-		end,
-	})
-	Group:AddButton({
-		Text = "Refresh Themes",
-		Callback = function()
-			if self.ThemeDropdown then
-				self.ThemeDropdown:Refresh(self:GetThemeList())
-			end
 		end,
 	})
 	Group:AddButton({

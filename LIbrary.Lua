@@ -91,6 +91,7 @@ local Library = {
 		BackgroundImage = "",
 		GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
 		GradientRotation = 90,
+		GlassTransparency = 0.55,
 	},
 }
 
@@ -436,6 +437,42 @@ local function Track(Connection)
 	return Connection
 end
 
+local function SafeCallChanged(Picker)
+	if not Picker or type(Picker.ChangedCallback) ~= "function" then
+		return
+	end
+	local Value = Picker.Value
+	task.spawn(function()
+		pcall(function()
+			Picker.ChangedCallback(Value)
+		end)
+	end)
+end
+
+local function RefreshKeybindPicker(Picker)
+	if not Picker then
+		return
+	end
+	if type(Picker.SetValue) == "function" then
+		Picker:SetValue(Picker.Value)
+	elseif type(Picker.Update) == "function" then
+		Picker:Update()
+	end
+end
+
+local function FireKeybind(Picker)
+	if not Picker then
+		return
+	end
+	if type(Picker.DoClick) == "function" then
+		Picker:DoClick()
+	end
+	local Menu = Library.KeybindMenu
+	if Menu and type(Menu.Refresh) == "function" then
+		Menu:Refresh()
+	end
+end
+
 local function MakeDraggable(Handle, Target, LockRef)
 	local Dragging = false
 	local DragStart, StartPos
@@ -543,312 +580,224 @@ function Library:SetStyle(Name, Silent)
 	return true
 end
 
-function Library:SetKeybindEnabled(State)
-	State = State ~= false
-	self.KeybindEnabled = State
-	if not State and self.KeybindPanel then
-		self.KeybindPanel:SetVisible(false)
-	end
-	return State
-end
-
-function Library:_SyncKeybindQuick(Toggle)
-	if not self._KeybindQuickRows then
-		return
-	end
-	local Row = self._KeybindQuickRows[Toggle]
-	if Row then
-		Row.Check.TextTransparency = Toggle.Value and 0 or 0.45
-		Row.Check.TextColor3 = Toggle.Value and self.Theme.Accent or self.Theme.TextDark
-		Row.Label.TextTransparency = Toggle.Value and 0 or 0.15
-	end
-end
-
-function Library:ToggleKeybindPanel()
-	local Panel = self.KeybindPanel
-	if not Panel then
-		return false
-	end
-	local Target = not Panel.Visible
-	Panel:SetVisible(Target)
-	return Target
-end
-
-function Library:CreateKeybindPanel(Info)
-	Info = Info or {}
-	if self.KeybindPanel and self.KeybindPanel.Frame and self.KeybindPanel.Frame.Parent then
-		self.KeybindPanel:Destroy()
+function Library:CreateKeybindPanel(Parent)
+	if self.KeybindFrame and self.KeybindFrame.Parent then
+		return self.KeybindMenu
 	end
 
-	local IsMobile = self.IsMobile
-	local Width = Info.Width or (IsMobile and 230 or 210)
-	local MaxRows = Info.MaxRows or 7
-	local RowHeight = Info.RowHeight or 26
-	local HeaderHeight = 32
-	local Padding = 8
+	Parent = Parent or self.ScreenGui
+	if not Parent then
+		return nil
+	end
+
 	local Theme = self.Theme
-	local LibraryRef = self
-	local CreateIcon = self.CreateIcon
-	local AddThemeObject = function(Object, Properties)
-		return LibraryRef:AddThemeObject(Object, Properties)
-	end
+	local M = self.Metrics or ComputeMetrics(self.Style)
+	local IsMobile = self.IsMobile
+	local Width = IsMobile and 210 or 240
 
-	local Host = self.ScreenGui
-	if not Host or not Host.Parent then
-		Host = New("ScreenGui", {
-			Name = "MoonLightKeybindPanelHost",
-			ResetOnSpawn = false,
-			DisplayOrder = 1001,
-			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		})
-		pcall(function()
-			Host.Parent = (gethui and gethui()) or game:GetService("CoreGui")
-		end)
-		if not Host.Parent then
-			Host.Parent = LocalPlayer:WaitForChild("PlayerGui")
-		end
-		self._KeybindPanelHost = Host
-	end
-
-	local Panel = New("CanvasGroup", {
-		Name = "KeybindQuickPanel",
-		Parent = Host,
-		BackgroundColor3 = self.Theme.Background,
-		BackgroundTransparency = 0.5,
-		BorderSizePixel = 0,
-		Position = Info.Position or UDim2.new(1, -(Width / 2 + 20), 0.5, 0),
+	local Frame = New("Frame", {
+		Name = "KeybindFrame",
+		Parent = Parent,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Size = UDim2.fromOffset(Width, HeaderHeight + Padding * 2),
-		Visible = false,
-		ZIndex = 50,
-	}, {
-		New("UICorner", {CornerRadius = UDim.new(0, 12)}),
-		New("UIStroke", {
-			Color = self.Theme.Outline,
-			Thickness = 1,
-			Transparency = 0.25,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}),
-		New("UIGradient", {
-			Color = self.Theme.GradientColorSequence,
-			Rotation = self.Theme.GradientRotation,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.3),
-				NumberSequenceKeypoint.new(0.5, 0.55),
-				NumberSequenceKeypoint.new(1, 0.35),
-			}),
-		}),
-	})
-	self:AddThemeObject(Panel, {BackgroundColor3 = "Background"})
-	self:AddThemeObject(Panel:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
-	self:AddThemeObject(Panel:FindFirstChildWhichIsA("UIGradient"), {Color = "GradientColorSequence", Rotation = "GradientRotation"})
-
-	local Header = New("TextButton", {
-		Name = "Header",
-		Parent = Panel,
-		BackgroundColor3 = self.Theme.Accent,
-		BackgroundTransparency = 0.78,
+		Position = UDim2.new(1, -(Width / 2 + 16), 0.5, 0),
+		Size = UDim2.fromOffset(Width, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, HeaderHeight),
-		Text = "",
-		AutoButtonColor = false,
-		ZIndex = 51,
+		Visible = false,
+		ZIndex = 60,
+		ClipsDescendants = false,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, math.max(6, M.Corner))}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIGradient", {
+			Color = Theme.GradientColorSequence,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.35),
+				NumberSequenceKeypoint.new(0.5, 0.6),
+				NumberSequenceKeypoint.new(1, 0.4),
+			}),
+			Rotation = 90,
+		}),
 	})
-	New("UICorner", {Parent = Header, CornerRadius = UDim.new(0, 12)})
+	self:AddThemeObject(Frame, {BackgroundColor3 = "Background"})
+	self:AddThemeObject(Frame:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
-	local Icon = self.CreateIcon and self:CreateIcon(Header, Info.Icon or "keyboard", 15, self.Theme.Accent, 11)
-	if Icon then
-		Icon.AnchorPoint = Vector2.new(0, 0.5)
-		Icon.Position = UDim2.new(0, 11, 0.5, 0)
-	end
+	local Divider = New("Frame", {
+		Name = "Divider",
+		Parent = Frame,
+		Position = UDim2.fromOffset(0, 34),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Outline,
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		ZIndex = 61,
+	})
+	self:AddThemeObject(Divider, {BackgroundColor3 = "Outline"})
 
 	local TitleLabel = New("TextLabel", {
 		Name = "Title",
-		Parent = Header,
+		Parent = Frame,
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(32, 0),
-		Size = UDim2.new(1, -72, 1, 0),
-		Font = Info.Font or Enum.Font.GothamBold,
-		TextSize = 13,
-		Text = Info.Title or "Quick Keys",
-		TextColor3 = self.Theme.Text,
+		Size = UDim2.new(1, 0, 0, 34),
+		Text = "Keybinds",
+		TextSize = IsMobile and 14 or 15,
+		Font = M.FontBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 52,
+		TextColor3 = Theme.Text,
+		ZIndex = 61,
+	}, {
+		New("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 40)}),
 	})
 	self:AddThemeObject(TitleLabel, {TextColor3 = "Text"})
 
-	local CloseBtn = New("TextButton", {
-		Name = "Close",
-		Parent = Header,
+	local CollapseButton = New("TextButton", {
+		Name = "Collapse",
+		Parent = Frame,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.fromOffset(22, 22),
-		BackgroundColor3 = self.Theme.Accent,
-		BackgroundTransparency = 0.7,
-		BorderSizePixel = 0,
-		Font = Info.Font or Enum.Font.Gotham,
-		TextSize = 12,
-		Text = "×",
-		TextColor3 = self.Theme.Text,
-		ZIndex = 53,
-	}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
-
-	local List = New("ScrollingFrame", {
-		Name = "QuickList",
-		Parent = Panel,
+		Position = UDim2.new(1, -8, 0, 17),
+		Size = UDim2.fromOffset(24, 24),
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(Padding, HeaderHeight + Padding),
-		Size = UDim2.new(1, -Padding * 2, 1, -(HeaderHeight + Padding * 2)),
+		Text = "▾",
+		TextSize = 16,
+		Font = M.FontBold,
+		TextColor3 = Theme.TextDark,
+		ZIndex = 62,
+	})
+	self:AddThemeObject(CollapseButton, {TextColor3 = "TextDark"})
+
+	local Container = New("ScrollingFrame", {
+		Name = "KeybindContainer",
+		Parent = Frame,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 35),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
 		CanvasSize = UDim2.new(0, 0, 0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 2,
-		ScrollBarImageColor3 = self.Theme.Accent,
-		ScrollingDirection = Enum.ScrollingDirection.Y,
-		ClipsDescendants = true,
-		ZIndex = 51,
+		ScrollBarImageColor3 = Theme.Outline,
+		BorderSizePixel = 0,
+		ZIndex = 61,
+	}, {
+		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6)}),
+		New("UIPadding", {
+			PaddingTop = UDim.new(0, 7),
+			PaddingBottom = UDim.new(0, 7),
+			PaddingLeft = UDim.new(0, 7),
+			PaddingRight = UDim.new(0, 7),
+		}),
 	})
-	New("UIListLayout", {Parent = List, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5)})
+	self:AddThemeObject(Container, {ScrollBarImageColor3 = "Outline"})
 
-	local PanelObj = {Frame = Panel, Host = Host, List = List, Title = TitleLabel, Visible = false}
-	local QuickRows = {}
-	self._KeybindQuickRows = QuickRows
+	MakeDraggable(TitleLabel, Frame, self)
 
-	local function RefreshSize()
-		local Rows = Library._KeybindQuickToggles or {}
-		local Count = math.max(1, math.min(MaxRows, #Rows))
-		local Height = HeaderHeight + Padding * 2 + Count * (RowHeight + 5)
-		Panel.Size = UDim2.fromOffset(Width, Height)
-		List.Size = UDim2.new(1, -Padding * 2, 1, -(HeaderHeight + Padding * 2))
+	local KeybindMenu = {
+		Collapsed = false,
+		Frame = Frame,
+		Container = Container,
+		Divider = Divider,
+		Toggles = {},
+	}
+
+	function KeybindMenu:SetVisible(State)
+		State = State == true
+		Frame.Visible = State
+		return State
 	end
 
-	function PanelObj:Rebuild()
-		for _, Child in ipairs(List:GetChildren()) do
-			if Child:IsA("GuiObject") then
-				Child:Destroy()
-			end
-		end
-		if self._KeybindQuickRows then
-			for K in pairs(self._KeybindQuickRows) do
-				self._KeybindQuickRows[K] = nil
-			end
+	function KeybindMenu:IsVisible()
+		return Frame.Visible == true
+	end
+
+	function KeybindMenu:Toggle()
+		return self:SetVisible(not Frame.Visible)
+	end
+
+	function KeybindMenu:SetCollapsed(Collapsed)
+		Collapsed = Collapsed == true
+		KeybindMenu.Collapsed = Collapsed
+		Container.Visible = not Collapsed
+		Divider.Visible = not Collapsed
+		if Collapsed then
+			Frame.AutomaticSize = Enum.AutomaticSize.None
+			Frame.Size = UDim2.fromOffset(Width, 34)
+			CollapseButton.Text = "▸"
 		else
-			self._KeybindQuickRows = {}
+			Frame.AutomaticSize = Enum.AutomaticSize.Y
+			Frame.Size = UDim2.fromOffset(Width, 0)
+			CollapseButton.Text = "▾"
 		end
-		for Index, Toggle in ipairs(Library._KeybindQuickToggles or {}) do
-			local Row = New("TextButton", {
-				Name = "Quick_" .. tostring(Toggle.KeybindQuickText or Index),
-				Parent = List,
-				BackgroundColor3 = Theme.Inline,
-				BackgroundTransparency = 0.15,
-				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, RowHeight),
-				Text = "",
-				AutoButtonColor = false,
-				LayoutOrder = Index,
-				ZIndex = 52,
-			}, {
-				New("UICorner", {CornerRadius = UDim.new(0, 7)}),
-				New("UIStroke", {
-					Color = Theme.ElementStroke,
-					Thickness = 1,
-					Transparency = 0.45,
-				}),
-			})
-			AddThemeObject(Row, {BackgroundColor3 = "Inline"})
+	end
 
-			local RowIcon = nil
-			if Toggle.KeybindQuickIcon then
-				RowIcon = CreateIcon and CreateIcon(Row, Toggle.KeybindQuickIcon, 13, Theme.Accent, 9)
-				if RowIcon then
-					RowIcon.AnchorPoint = Vector2.new(0, 0.5)
-					RowIcon.Position = UDim2.new(0, 9, 0.5, 0)
-					RowIcon.ZIndex = 53
-				end
+	function KeybindMenu:ToggleCollapsed()
+		self:SetCollapsed(not self.Collapsed)
+	end
+
+	function KeybindMenu:Refresh()
+		for _, Toggle in ipairs(self.Toggles) do
+			if Toggle and Toggle.Update then
+				Toggle:Update()
 			end
-
-			local TextX = RowIcon and 28 or 10
-			local RowLabel = New("TextLabel", {
-				Name = "Label",
-				Parent = Row,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(TextX, 0),
-				Size = UDim2.new(1, -(TextX + 24), 1, 0),
-				Font = Info.Font or Enum.Font.Gotham,
-				TextSize = 12,
-				Text = tostring(Toggle.KeybindQuickText or ""),
-				TextColor3 = Theme.Text,
-				TextTransparency = Toggle.Value and 0 or 0.15,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-				ZIndex = 53,
-			})
-			AddThemeObject(RowLabel, {TextColor3 = "Text"})
-
-			local RowCheck = New("TextLabel", {
-				Name = "Check",
-				Parent = Row,
-				AnchorPoint = Vector2.new(1, 0.5),
-				BackgroundTransparency = 1,
-				Position = UDim2.new(1, -9, 0.5, 0),
-				Size = UDim2.fromOffset(14, 14),
-				Font = Info.Font or Enum.Font.GothamBold,
-				TextSize = 11,
-				Text = "●",
-				TextColor3 = Toggle.Value and Theme.Accent or Theme.TextDark,
-				TextTransparency = Toggle.Value and 0 or 0.45,
-				ZIndex = 53,
-			})
-			AddThemeObject(RowCheck, {TextColor3 = "AccentColor"})
-
-			QuickRows[Toggle] = {Row = Row, Label = RowLabel, Check = RowCheck}
-
-			Row.MouseButton1Click:Connect(function()
-				Toggle:SetValue(not Toggle.Value)
-			end)
-		end
-		RefreshSize()
-	end
-
-	function PanelObj:SetVisible(State)
-		State = State ~= false
-		self.Visible = State
-		Panel.Visible = State
-		if State then
-			self:Rebuild()
-			Tween(Panel, 0.18, {GroupTransparency = 0})
-		else
-			Tween(Panel, 0.16, {GroupTransparency = 1})
 		end
 	end
 
-	function PanelObj:SetTitle(Text)
-		TitleLabel.Text = tostring(Text or "Quick Keys")
+	function KeybindMenu:Clear()
+		for _, Toggle in ipairs(self.Toggles) do
+			if Toggle and Toggle.Holder and Toggle.Holder.Parent then
+				Toggle.Holder:Destroy()
+			end
+		end
+		self.Toggles = {}
 	end
 
-	function PanelObj:Destroy()
-		if Panel.Parent then
-			Panel:Destroy()
+	function KeybindMenu:Destroy()
+		if Frame and Frame.Parent then
+			Frame:Destroy()
 		end
-		if LibraryRef._KeybindPanelHost and LibraryRef._KeybindPanelHost.Parent and LibraryRef.ScreenGui ~= LibraryRef._KeybindPanelHost then
-			LibraryRef._KeybindPanelHost:Destroy()
+		self.Toggles = {}
+		if Library.KeybindFrame == Frame then
+			Library.KeybindFrame = nil
+			Library.KeybindContainer = nil
+			Library.KeybindMenu = nil
 		end
-		LibraryRef._KeybindPanelHost = nil
-		LibraryRef.KeybindPanel = nil
-		LibraryRef._KeybindQuickRows = nil
 	end
 
-	CloseBtn.MouseButton1Click:Connect(function()
-		PanelObj:SetVisible(false)
+	CollapseButton.MouseButton1Click:Connect(function()
+		KeybindMenu:ToggleCollapsed()
 	end)
 
-	MakeDraggable(Header, Panel, self)
-	PanelObj:Rebuild()
-	self.KeybindPanel = PanelObj
-	return PanelObj
+	self.KeybindFrame = Frame
+	self.KeybindContainer = Container
+	self.KeybindMenu = KeybindMenu
+	return KeybindMenu
 end
 
+function Library:ToggleKeybindPanel(State)
+	local Menu = self.KeybindMenu
+	if not Menu or not Menu.Frame or not Menu.Frame.Parent then
+		if State == false then
+			return false
+		end
+		self:CreateKeybindPanel(self.ScreenGui)
+		Menu = self.KeybindMenu
+	end
+	if not Menu then
+		return false
+	end
+	if State == nil then
+		return Menu:Toggle()
+	end
+	return Menu:SetVisible(State)
+end
+
+function Library:SetKeybindEnabled(State)
+	State = State ~= false
+	self.KeybindEnabled = State
+	self:ToggleKeybindPanel(State and true or false)
+	return State
+end
 
 function Library:SetSnowEnabled(State)
 	State = State and true or false
@@ -1205,7 +1154,7 @@ function KeySystem:Build()
 		Position = UDim2.fromOffset(0, 86),
 		Size = UDim2.new(1, 0, 0, 42),
 		BackgroundColor3 = Theme.Inline,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, {
@@ -1275,7 +1224,7 @@ function KeySystem:Build()
 		Position = UDim2.new(1, 0, 0, 162),
 		Size = UDim2.new(0.4, -4, 0, 38),
 		BackgroundColor3 = Theme.Inline,
-		BackgroundTransparency = 0.15,
+		BackgroundTransparency = 0.55,
 		BorderSizePixel = 0,
 		Font = Enum.Font.Gotham,
 		TextSize = 13,
@@ -1780,7 +1729,7 @@ function Library:Notify(Info)
 	local Card = New("CanvasGroup", {
 		Parent = Container,
 		BackgroundColor3 = self.Theme.Background,
-		BackgroundTransparency = 0.25,
+		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -2032,6 +1981,7 @@ function Library:CreateWindow(Options)
 	if not ScreenGui.Parent then
 		ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 	end
+	self.ScreenGui = ScreenGui
 
 	pcall(function()
 		ScreenGui.Destroying:Connect(function()
@@ -2060,7 +2010,7 @@ function Library:CreateWindow(Options)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 8),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.3,
+		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(0, 26),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -2115,7 +2065,7 @@ function Library:CreateWindow(Options)
 				pcall(function()
 					Ping = math.floor(LocalPlayer:GetNetworkPing() * 1000 + 0.5)
 				end)
-				WatermarkStats.Text = Fps .. " FPS | " .. Ping .. " ms | " .. os.date("%H:%M:%S")
+				WatermarkStats.Text = Fps .. " FPS | " .. Ping .. " ms"
 			end
 		end))
 	end
@@ -2139,7 +2089,7 @@ function Library:CreateWindow(Options)
 		New("UICorner", {CornerRadius = UDim.new(0, M.Corner)}),
 		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 	})
-	self:AddThemeObject(Main, {BackgroundColor3 = "Background"})
+	self:AddThemeObject(Main, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
 	self:AddThemeObject(Main:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
 	local MainGradient = New("UIGradient", {
@@ -2228,12 +2178,12 @@ function Library:CreateWindow(Options)
 			Position = UDim2.new(1, Offset, 0.5, 0),
 			Size = UDim2.fromOffset(TopButtonSize, TopButtonSize),
 			BackgroundColor3 = Theme.Inline,
-			BackgroundTransparency = IsObsidian and 1 or 0.4,
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
 			ZIndex = 2,
-		}, {New("UICorner", {CornerRadius = UDim.new(IsObsidian and 0 or 1, 0)})})
+		})
 
 		local IconImage = CreateIcon(Button, IconName, IsObsidian and 15 or 12, Theme.TextDark)
 		local Fallback
@@ -2395,14 +2345,14 @@ function Library:CreateWindow(Options)
 		PageContainer = New("Frame", {
 			Parent = Main,
 			BackgroundColor3 = Theme.PageBackground,
-			BackgroundTransparency = 0.15,
+			BackgroundTransparency = 0.55,
 			Position = UDim2.fromOffset(SidebarWidth + 1, TopbarHeight + 1),
 			Size = UDim2.new(1, -(SidebarWidth + 1), 1, -(TopbarHeight + 2 + M.FooterHeight)),
 			ZIndex = 2,
 		}, {
 			New("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}),
 		})
-		self:AddThemeObject(PageContainer, {BackgroundColor3 = "PageBackground"})
+		self:AddThemeObject(PageContainer, {BackgroundColor3 = "PageBackground", BackgroundTransparency = "GlassTransparency"})
 
 		Footer = New("Frame", {
 			Parent = Main,
@@ -2410,11 +2360,11 @@ function Library:CreateWindow(Options)
 			Position = UDim2.new(0, 0, 1, 0),
 			Size = UDim2.new(1, 0, 0, M.FooterHeight),
 			BackgroundColor3 = Theme.PageBackground,
-			BackgroundTransparency = 0.15,
+			BackgroundTransparency = 0.6,
 			BorderSizePixel = 0,
 			ZIndex = 2,
 		})
-		self:AddThemeObject(Footer, {BackgroundColor3 = "PageBackground"})
+		self:AddThemeObject(Footer, {BackgroundColor3 = "PageBackground", BackgroundTransparency = "GlassTransparency"})
 
 		New("Frame", {
 			Parent = Footer,
@@ -2597,7 +2547,7 @@ function Library:CreateWindow(Options)
 			Position = UDim2.new(0.5, 0, 0, 12),
 			Size = UDim2.fromOffset(132, 34),
 			BackgroundColor3 = Theme.Background,
-			BackgroundTransparency = 0.08,
+			BackgroundTransparency = 0.5,
 			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
@@ -2760,7 +2710,7 @@ function Library:CreateWindow(Options)
 	local Loader = New("Frame", {
 		Parent = ScreenGui,
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.15,
+		BackgroundTransparency = 0.5,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 100,
 	})
@@ -2944,17 +2894,24 @@ function Library:CreateWindow(Options)
 			end)
 			Library._DynamicIsland = nil
 		end
+		if Library.KeybindMenu then
+			pcall(function()
+				Library.KeybindMenu:Destroy()
+			end)
+		end
+		if Library.KeybindFrame and Library.KeybindFrame.Parent then
+			pcall(function()
+				Library.KeybindFrame:Destroy()
+			end)
+		end
+		Library.KeybindFrame = nil
+		Library.KeybindContainer = nil
+		Library.KeybindMenu = nil
+		Library._KeybindPickers = nil
+		Library._KeybindToggles = nil
 		if Library._Window == Window then
 			Library._Window = nil
 		end
-		if Library.KeybindPanel then
-			pcall(function()
-				Library.KeybindPanel:Destroy()
-			end)
-			Library.KeybindPanel = nil
-		end
-		Library._KeybindQuickToggles = nil
-		Library._KeybindQuickRows = nil
 	end
 
 	function Library:Toggle()
@@ -3123,24 +3080,39 @@ function Library:CreateWindow(Options)
 			})
 			self:AddThemeObject(TabLabel, {TextColor3 = "TextDark"})
 
-			TabPage = New("ScrollingFrame", {
+			TabPage = New("Frame", {
 				Parent = PageContainer,
-				BackgroundColor3 = Theme.PageBackground,
-				BackgroundTransparency = 0.1,
-				BorderSizePixel = 0,
+				BackgroundTransparency = 1,
 				Size = UDim2.fromScale(1, 1),
 				Visible = false,
-				AutomaticCanvasSize = Enum.AutomaticSize.Y,
-				CanvasSize = UDim2.new(0, 0, 0, 0),
-				ScrollBarThickness = IsMobile and 4 or 3,
-				ScrollBarImageColor3 = Theme.Accent,
-				ScrollingDirection = Enum.ScrollingDirection.Y,
 				ZIndex = 2,
-			}, {
-				New("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}),
-				New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 14)}),
 			})
-			self:AddThemeObject(TabPage, {BackgroundColor3 = "PageBackground", ScrollBarImageColor3 = "Accent"})
+
+			local function MakeColumn(Anchor, Position)
+				local Column = New("ScrollingFrame", {
+					Parent = TabPage,
+					AnchorPoint = Anchor,
+					Position = Position,
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Size = UDim2.new(0.48, 0, 1, 0),
+					CanvasSize = UDim2.new(0, 0, 0, 0),
+					AutomaticCanvasSize = Enum.AutomaticSize.Y,
+					ScrollBarThickness = IsMobile and 4 or 3,
+					ScrollBarImageColor3 = Theme.Accent,
+					ScrollBarImageTransparency = 0.5,
+					ScrollingDirection = Enum.ScrollingDirection.Y,
+					ZIndex = 2,
+				}, {
+					New("UIPadding", {PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2)}),
+					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 15)}),
+				})
+				self:AddThemeObject(Column, {ScrollBarImageColor3 = "Accent"})
+				return Column
+			end
+
+			TabLeft = MakeColumn(Vector2.new(0, 0), UDim2.fromOffset(0, 0))
+			TabRight = MakeColumn(Vector2.new(1, 0), UDim2.fromScale(1, 0))
 		end
 
 		local Tab = {
@@ -3357,8 +3329,9 @@ function Library:CreateWindow(Options)
 					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8)}),
 				})
 			else
+				local ParentColumn = Side == 2 and Tab.Right or Tab.Left
 				GroupFrame = New("Frame", {
-					Parent = TabPage,
+					Parent = ParentColumn,
 					BackgroundColor3 = Theme.Background,
 					BackgroundTransparency = 0.6,
 					BorderSizePixel = 0,
@@ -3367,12 +3340,12 @@ function Library:CreateWindow(Options)
 					LayoutOrder = GroupLayoutOrder,
 					ZIndex = 3,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, 10)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
 					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}),
 					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, IsMobile and 8 or 6)}),
 				})
-				self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background"})
+				self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
 				local GroupStroke = GroupFrame:FindFirstChildWhichIsA("UIStroke")
 				if GroupStroke then
 					GroupStroke.Transparency = 0.4
@@ -3381,19 +3354,18 @@ function Library:CreateWindow(Options)
 
 				GroupTitle = New("TextLabel", {
 					Parent = GroupFrame,
-					BackgroundColor3 = Theme.PageBackground,
+					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					Position = UDim2.fromOffset(8, -9),
-					Size = UDim2.fromOffset(0, 18),
-					AutomaticSize = Enum.AutomaticSize.X,
+					Size = UDim2.new(1, 0, 0, 22),
 					Font = M.FontBold,
-					TextSize = IsMobile and 13 or 12,
-					Text = " " .. tostring(GroupName) .. " ",
-					TextColor3 = Theme.Text,
+					TextSize = IsMobile and 15 or 14,
+					Text = tostring(GroupName),
+					TextColor3 = Theme.TextDark,
+					TextTransparency = 0.2,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					ZIndex = 4,
 				})
-				self:AddThemeObject(GroupTitle, {TextColor3 = "Text", BackgroundColor3 = "PageBackground"})
+				self:AddThemeObject(GroupTitle, {TextColor3 = "TextDark"})
 
 				Container = GroupFrame
 			end
@@ -3415,13 +3387,24 @@ function Library:CreateWindow(Options)
 				local Root = New("Frame", {
 					Parent = Container,
 					BackgroundColor3 = Theme.ElementBackground,
-					BackgroundTransparency = 0.25,
+					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, 0, 0, Height or M.RowHeight),
 					LayoutOrder = NextOrder(),
 					ZIndex = 4,
-				}, {New("UICorner", {CornerRadius = UDim.new(0, 6)})})
+				})
 				self:AddThemeObject(Root, {BackgroundColor3 = "ElementBackground"})
+				local Divider = New("Frame", {
+					Parent = Root,
+					BackgroundColor3 = Theme.Outline,
+					BackgroundTransparency = 0.85,
+					BorderSizePixel = 0,
+					AnchorPoint = Vector2.new(0.5, 1),
+					Position = UDim2.new(0.5, 0, 1, 0),
+					Size = UDim2.new(1, -16, 0, 1),
+					ZIndex = 4,
+				})
+				self:AddThemeObject(Divider, {BackgroundColor3 = "Outline"})
 				return Root
 			end
 
@@ -3504,9 +3487,6 @@ function Library:CreateWindow(Options)
 					Value = NewValue and true or false
 					self.Value = Value
 					Render()
-					if self.KeybindQuick then
-						Library:_SyncKeybindQuick(self)
-					end
 					if not Silent then
 						task.spawn(Callback, Value)
 					end
@@ -3520,19 +3500,6 @@ function Library:CreateWindow(Options)
 				end)
 
 				self:RegisterFlag(Flag, ToggleObj)
-				if Info.KeybindQuick == true or Info.KeybindQuick == nil and Info.Quick == true then
-					ToggleObj.KeybindQuick = true
-					ToggleObj.KeybindQuickText = Text
-					ToggleObj.KeybindQuickIcon = Info.Icon
-					Library._KeybindQuickToggles = Library._KeybindQuickToggles or {}
-					table.insert(Library._KeybindQuickToggles, ToggleObj)
-					Library:_SyncKeybindQuick(ToggleObj)
-					if Library.KeybindEnabled and (not Library.KeybindPanel or not Library.KeybindPanel.Frame or not Library.KeybindPanel.Frame.Parent) then
-						pcall(function()
-							Library:CreateKeybindPanel()
-						end)
-					end
-				end
 				return ToggleObj
 			end
 
@@ -3545,7 +3512,7 @@ function Library:CreateWindow(Options)
 				local Root = New("TextButton", {
 					Parent = Container,
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0,
+					BackgroundTransparency = 0.55,
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, 0, 0, IsObsidian and M.ButtonHeight or M.RowHeight),
 					LayoutOrder = NextOrder(),
@@ -3661,105 +3628,6 @@ function Library:CreateWindow(Options)
 					return Value
 				end
 
-				if IsObsidian then
-					local Root = CreateRow(M.SliderHeight)
-					local Label = New("TextLabel", {
-						Parent = Root,
-						BackgroundTransparency = 1,
-						Size = UDim2.new(1, 0, 0, 14),
-						Font = M.Font,
-						TextSize = 14,
-						Text = Text,
-						TextColor3 = Theme.Text,
-						TextTransparency = 0.4,
-						TextXAlignment = Enum.TextXAlignment.Left,
-						ZIndex = 5,
-					})
-					self:AddThemeObject(Label, {TextColor3 = "Text"})
-
-					local Bar = New("TextButton", {
-						Parent = Root,
-						AnchorPoint = Vector2.new(0, 1),
-						Position = UDim2.fromScale(0, 1),
-						Size = UDim2.new(1, 0, 0, 15),
-						BackgroundColor3 = Theme.Inline,
-						BorderSizePixel = 0,
-						Text = "",
-						AutoButtonColor = false,
-						ZIndex = 5,
-					}, {
-						New("UICorner", {CornerRadius = UDim.new(0, 3)}),
-						New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.2}),
-					})
-					self:AddThemeObject(Bar, {BackgroundColor3 = "Inline"})
-
-					local Fill = New("Frame", {
-						Parent = Bar,
-						Size = UDim2.new(0, 0, 1, 0),
-						BackgroundColor3 = Theme.Accent,
-						BorderSizePixel = 0,
-						ZIndex = 6,
-					}, {New("UICorner", {CornerRadius = UDim.new(0, 3)})})
-
-					local ValueLabel = New("TextLabel", {
-						Parent = Bar,
-						BackgroundTransparency = 1,
-						Size = UDim2.fromScale(1, 1),
-						Font = M.Font,
-						TextSize = 14,
-						Text = Format(),
-						TextColor3 = Theme.Text,
-						ZIndex = 7,
-					})
-					self:AddThemeObject(ValueLabel, {TextColor3 = "Text"})
-
-					function SliderObj._RenderAlpha(Alpha, Animate)
-						Alpha = math.clamp(Alpha, 0, 1)
-						local Target = UDim2.new(Alpha, 0, 1, 0)
-						if Animate then
-							Tween(Fill, 0.1, {Size = Target})
-						else
-							Fill.Size = Target
-						end
-						ValueLabel.Text = Format()
-					end
-
-					local Dragging = false
-					local function ApplyInput(Input)
-						local SizeX = Bar.AbsoluteSize.X
-						if SizeX < 1 then
-							return
-						end
-						local Alpha = (Input.Position.X - Bar.AbsolutePosition.X) / SizeX
-						SetFromValue(Min + (Max - Min) * math.clamp(Alpha, 0, 1), false, true)
-					end
-
-					Bar.InputBegan:Connect(function(Input)
-						if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-							Dragging = true
-							ApplyInput(Input)
-							local Connection
-							Connection = Input.Changed:Connect(function()
-								if Input.UserInputState == Enum.UserInputState.End then
-									Dragging = false
-									if Connection then
-										Connection:Disconnect()
-									end
-								end
-							end)
-						end
-					end)
-					Track(UserInputService.InputChanged:Connect(function(Input)
-						if not Dragging then
-							return
-						end
-						if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
-							ApplyInput(Input)
-						end
-					end))
-
-					SliderObj._RenderAlpha((Max - Min) ~= 0 and (Default - Min) / (Max - Min) or 0, false)
-				else
 					local Height = M.SliderHeight
 					local TrackH = IsMobile and 6 or 4
 					local KnobSize = IsMobile and 14 or 12
@@ -3906,7 +3774,6 @@ function Library:CreateWindow(Options)
 					end)
 
 					SliderObj._RenderAlpha((Max - Min) ~= 0 and (Default - Min) / (Max - Min) or 0, false)
-				end
 
 				self:RegisterFlag(Flag, SliderObj)
 				return SliderObj
@@ -4009,7 +3876,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(0, 0, 0, DropdownRowHeight + 5),
 					Size = UDim2.new(1, 0, 0, PopupHeight),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.05,
+					BackgroundTransparency = 0.45,
 					BorderSizePixel = 0,
 					Visible = false,
 					ZIndex = 10,
@@ -4355,7 +4222,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(0, 0, 0, M.RowHeight + 5),
 					Size = UDim2.new(1, 0, 0, PopupHeight),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.05,
+					BackgroundTransparency = 0.45,
 					BorderSizePixel = 0,
 					Visible = false,
 					ZIndex = 10,
@@ -4632,7 +4499,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(0, 0, 0, BaseRowHeight + 6),
 					Size = UDim2.new(1, 0, 0, PickerHeight),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.05,
+					BackgroundTransparency = 0.45,
 					BorderSizePixel = 0,
 					Visible = false,
 					ZIndex = 10,
@@ -4952,194 +4819,6 @@ function Library:CreateWindow(Options)
 				return PickerObj
 			end
 
-			function Group:AddKeybind(Info)
-				Info = Info or {}
-				local Text = Info.Text or "Keybind"
-				local Flag = Info.Flag or Text
-				local Callback = Info.Callback or function() end
-				local Mode = Info.Mode or "Toggle"
-				local Value = Info.Default or Enum.KeyCode.Unknown
-				local Active = false
-				local Binding = false
-				local Quick = nil
-
-				local BindWidth = IsObsidian and 66 or (IsMobile and 84 or 76)
-				local ModeWidth = IsObsidian and 48 or (IsMobile and 60 or 52)
-				local Root = CreateRow(IsObsidian and 21 or M.RowHeight)
-				CreateLabel(Root, Text, -(BindWidth + ModeWidth + 18))
-
-				local BindBtn = New("TextButton", {
-					Parent = Root,
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -(ModeWidth + 8), 0.5, 0),
-					Size = UDim2.fromOffset(BindWidth, IsObsidian and 17 or M.RowHeight - 8),
-					BackgroundColor3 = Theme.Inline,
-					BorderSizePixel = 0,
-					Font = M.Font,
-					TextSize = IsObsidian and 13 or M.SmallFont + 1,
-					Text = Value.Name ~= "Unknown" and Value.Name or "None",
-					TextColor3 = Theme.TextDark,
-					TextTransparency = IsObsidian and 0.4 or 0,
-					AutoButtonColor = false,
-					ZIndex = 5,
-				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 5)}),
-					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
-				})
-				self:AddThemeObject(BindBtn, {BackgroundColor3 = "Inline", TextColor3 = "TextDark"})
-
-				local ModeBtn = New("TextButton", {
-					Parent = Root,
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
-					Size = UDim2.fromOffset(ModeWidth, IsObsidian and 17 or M.RowHeight - 8),
-					BackgroundColor3 = Theme.Inline,
-					BorderSizePixel = 0,
-					Font = M.Font,
-					TextSize = IsObsidian and 13 or M.SmallFont + 1,
-					Text = Mode,
-					TextColor3 = Theme.TextDark,
-					TextTransparency = IsObsidian and 0.4 or 0,
-					AutoButtonColor = false,
-					ZIndex = 5,
-				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 5)}),
-					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
-				})
-				self:AddThemeObject(ModeBtn, {BackgroundColor3 = "Inline", TextColor3 = "TextDark"})
-
-				local BindStroke = BindBtn:FindFirstChildWhichIsA("UIStroke")
-
-				local function Render()
-					Tween(BindBtn, 0.15, {TextColor3 = Active and Library.Theme.Accent or Library.Theme.TextDark})
-					Tween(BindStroke, 0.15, {Color = Active and Library.Theme.Accent or Library.Theme.ElementStroke})
-					if Quick then
-						Quick.Value = Active
-						if Library._SyncKeybindQuick then
-							Library:_SyncKeybindQuick(Quick)
-						end
-					end
-				end
-
-				BindBtn.MouseButton1Click:Connect(function()
-					if Binding then
-						return
-					end
-					Binding = true
-					BindBtn.Text = "..."
-					local Connection
-					Connection = UserInputService.InputBegan:Connect(function(Input)
-						if Input.UserInputType == Enum.UserInputType.Keyboard then
-							if Input.KeyCode == Enum.KeyCode.Escape then
-								Value = Enum.KeyCode.Unknown
-								BindBtn.Text = "None"
-							else
-								Value = Input.KeyCode
-								BindBtn.Text = Value.Name
-							end
-							Binding = false
-							Connection:Disconnect()
-						end
-					end)
-				end)
-
-				ModeBtn.MouseButton1Click:Connect(function()
-					Mode = Mode == "Toggle" and "Hold" or Mode == "Hold" and "Always" or "Toggle"
-					ModeBtn.Text = Mode
-					Active = false
-					Render()
-				end)
-
-				Track(UserInputService.InputBegan:Connect(function(Input, GameProcessed)
-					if Binding or GameProcessed then
-						return
-					end
-					if Input.UserInputType ~= Enum.UserInputType.Keyboard then
-						return
-					end
-					if Input.KeyCode ~= Value then
-						return
-					end
-					if Mode == "Hold" then
-						if not Active then
-							Active = true
-							Render()
-							task.spawn(Callback, true)
-						end
-					elseif Mode == "Toggle" then
-						Active = not Active
-						Render()
-						task.spawn(Callback, Active)
-					elseif Mode == "Always" then
-						Active = not Active
-						Render()
-						task.spawn(Callback, Active)
-					end
-				end))
-
-				Track(UserInputService.InputEnded:Connect(function(Input)
-					if Mode ~= "Hold" then
-						return
-					end
-					if Input.UserInputType ~= Enum.UserInputType.Keyboard then
-						return
-					end
-					if Input.KeyCode ~= Value then
-						return
-					end
-					if Active then
-						Active = false
-						Render()
-						task.spawn(Callback, false)
-					end
-				end))
-
-				local KeybindObj = {Type = "Keybind", Value = Value.Name}
-
-				function KeybindObj:SetValue(NewValue, Silent)
-					if typeof(NewValue) == "EnumItem" then
-						Value = NewValue
-					elseif type(NewValue) == "string" and Enum.KeyCode[NewValue] then
-						Value = Enum.KeyCode[NewValue]
-					else
-						Value = Enum.KeyCode.Unknown
-					end
-					BindBtn.Text = Value.Name ~= "Unknown" and Value.Name or "None"
-					self.Value = Value.Name
-				end
-				function KeybindObj:GetValue()
-					return Value.Name
-				end
-
-				self:RegisterFlag(Flag, KeybindObj)
-
-				if Library.KeybindEnabled then
-					Quick = {
-						Value = Active,
-						KeybindQuickText = Text,
-						KeybindQuickIcon = Info.Icon,
-						_KeybindObj = KeybindObj,
-					}
-					function Quick:SetValue(NewValue)
-						Active = NewValue and true or false
-						Quick.Value = Active
-						Render()
-						if Mode ~= "Hold" then
-							task.spawn(Callback, Active)
-						end
-					end
-					Library._KeybindQuickToggles = Library._KeybindQuickToggles or {}
-					table.insert(Library._KeybindQuickToggles, Quick)
-					Library:_SyncKeybindQuick(Quick)
-					if Library.KeybindPanel then
-						pcall(function()
-							Library.KeybindPanel:Rebuild()
-						end)
-					end
-				end
-
-				return KeybindObj
-			end
 
 			function Group:AddTextbox(Info)
 				Info = Info or {}
@@ -5197,6 +4876,368 @@ function Library:CreateWindow(Options)
 				self:RegisterFlag(Flag, TextboxObj)
 				return TextboxObj
 			end
+
+			function Group:AddKeyPicker(Info)
+				Info = Info or {}
+				local Text = Info.Text or "Keybind"
+				local Flag = Info.Flag or Text
+				local Callback = Info.Callback or function() end
+				local Modes = Info.Modes
+				if type(Modes) ~= "table" or #Modes == 0 then
+					Modes = { "Always", "Toggle", "Hold" }
+				end
+				local Mode = Info.Mode or "Toggle"
+				if not table.find(Modes, Mode) then
+					Mode = Modes[1]
+				end
+				local Default = Info.Default
+				local NoUI = Info.NoUI == true
+				local SyncToggleState = Info.SyncToggleState ~= false and Info.SyncWithToggle ~= nil
+				local ParentToggle = Info.SyncWithToggle
+
+				local Value = "None"
+				if typeof(Default) == "EnumItem" and Default.Name ~= "Unknown" then
+					Value = Default.Name
+				elseif type(Default) == "string" and Default ~= "" then
+					Value = Default
+				end
+
+				local Keybind = {
+					Type = "KeyPicker",
+					Text = Text,
+					Value = Value,
+					Mode = Mode,
+					Modes = Modes,
+					Toggled = false,
+					NoUI = NoUI,
+					MenuVisible = true,
+					Holding = false,
+					ChangedCallback = Info.Changed,
+					OnClick = Info.OnClick,
+				}
+				local Connections = {}
+
+				local function SafeCall(Func, ...)
+					if type(Func) ~= "function" then
+						return
+					end
+					local Args = {...}
+					task.spawn(function()
+						pcall(function()
+							Func(unpack(Args))
+						end)
+					end)
+				end
+
+				local Holder = CreateRow(M.RowHeight)
+				local RowLabel = CreateLabel(Holder, Text, IsMobile and -150 or -140)
+
+				local ModeButtonWidth = IsMobile and 56 or 50
+				local PickerButton = New("TextButton", {
+					Parent = Holder,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -(ModeButtonWidth + 10), 0.5, 0),
+					Size = UDim2.fromOffset(IsMobile and 76 or 70, M.RowHeight - 8),
+					BackgroundColor3 = Theme.Inline,
+					BackgroundTransparency = 0.35,
+					BorderSizePixel = 0,
+					Font = M.Font,
+					TextSize = IsObsidian and 13 or M.SmallFont + 1,
+					Text = Value,
+					TextColor3 = Theme.Text,
+					AutoButtonColor = false,
+					ZIndex = 6,
+				}, {
+					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+				})
+				self:AddThemeObject(PickerButton, {BackgroundColor3 = "Inline", TextColor3 = "Text"})
+				self:AddThemeObject(PickerButton:FindFirstChildWhichIsA("UIStroke"), {Color = "ElementStroke"})
+
+				local ModeButton = New("TextButton", {
+					Parent = Holder,
+					AnchorPoint = Vector2.new(1, 0.5),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(ModeButtonWidth, M.RowHeight - 8),
+					BackgroundColor3 = Theme.Inline,
+					BackgroundTransparency = 0.5,
+					BorderSizePixel = 0,
+					Font = M.Font,
+					TextSize = IsObsidian and 12 or M.SmallFont,
+					Text = Mode,
+					TextColor3 = Theme.TextDark,
+					AutoButtonColor = false,
+					ZIndex = 6,
+				}, {
+					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.6}),
+				})
+				self:AddThemeObject(ModeButton, {BackgroundColor3 = "Inline", TextColor3 = "TextDark"})
+				self:AddThemeObject(ModeButton:FindFirstChildWhichIsA("UIStroke"), {Color = "ElementStroke"})
+
+				local BindObj = {
+					Type = "KeyPicker",
+					Text = Text,
+					Mode = Mode,
+					Modes = Modes,
+					DoClick = function()
+						if Keybind.Mode == "Toggle" then
+							Keybind.Toggled = not Keybind.Toggled
+						elseif Keybind.Mode == "Press" then
+							Keybind.Toggled = true
+						end
+						SafeCall(Callback, Keybind.Toggled)
+						SafeCall(Keybind.OnClick, Keybind.Toggled)
+						if SyncToggleState and ParentToggle and ParentToggle.SetValue then
+							ParentToggle:SetValue(Keybind.Toggled)
+						end
+						if Keybind.Mode == "Press" then
+							Keybind.Toggled = false
+						end
+						Keybind:Update()
+					end,
+					SetValue = function(self, NewValue)
+						if typeof(NewValue) == "EnumItem" then
+							Keybind.Value = NewValue.Name
+						elseif type(NewValue) == "string" and NewValue ~= "" then
+							Keybind.Value = NewValue
+						end
+						PickerButton.Text = Keybind.Value
+						Keybind:Update()
+						SafeCall(Keybind.ChangedCallback, Keybind.Value)
+					end,
+					GetState = function(self)
+						if Keybind.Mode == "Always" then
+							return true
+						elseif Keybind.Mode == "Hold" then
+							return Keybind.Holding
+						end
+						return Keybind.Toggled
+					end,
+					SetText = function(self, NewText)
+						Keybind.Text = tostring(NewText or Keybind.Text)
+						RowLabel.Text = Keybind.Text
+						Keybind:Update()
+					end,
+					SetMode = function(self, NewMode)
+						if not table.find(Modes, NewMode) then
+							return
+						end
+						Keybind.Mode = NewMode
+						self.Mode = NewMode
+						ModeButton.Text = NewMode
+						if NewMode == "Toggle" or NewMode == "Press" then
+							Keybind.Toggled = false
+						elseif NewMode == "Hold" then
+							Keybind.Holding = false
+						end
+						Keybind:Update()
+						SafeCall(Keybind.ChangedCallback, Keybind.Value)
+					end,
+					Update = function(self)
+						if KeybindsToggle and KeybindsToggle.Loaded then
+							KeybindsToggle:SetText(("[%s] %s (%s)"):format(Keybind.Value, Keybind.Text, Keybind.Mode))
+							KeybindsToggle:Display(Keybind:GetState())
+						end
+					end,
+					Destroy = function(self)
+						for _, Conn in ipairs(Connections) do
+							pcall(function()
+								Conn:Disconnect()
+							end)
+						end
+						Connections = {}
+						if KeybindsToggle and KeybindsToggle.Holder and KeybindsToggle.Holder.Parent then
+							KeybindsToggle.Holder:Destroy()
+						end
+						Library._KeybindPickers = Library._KeybindPickers or {}
+						local Index = table.find(Library._KeybindPickers, Keybind)
+						if Index then
+							table.remove(Library._KeybindPickers, Index)
+						end
+					end,
+				}
+				Keybind.Connections = Connections
+
+				Keybind.DoClick = BindObj.DoClick
+				Keybind.SetValue = BindObj.SetValue
+				Keybind.GetState = BindObj.GetState
+				Keybind.Update = BindObj.Update
+				Keybind.SetText = BindObj.SetText
+				Keybind.SetMode = BindObj.SetMode
+				Keybind.Destroy = BindObj.Destroy
+				Keybind.Bind = BindObj
+				BindObj.Keybind = Keybind
+
+				local Picking = false
+				local function SetPicking(State)
+					Picking = State == true
+					Keybind.Picking = Picking
+					PickerButton.Text = Picking and "..." or Keybind.Value
+					for _, Other in ipairs(Library._KeybindPickers or {}) do
+						if Other ~= Keybind then
+							Other.Picking = false
+						end
+					end
+				end
+
+				PickerButton.MouseButton1Click:Connect(function()
+					if Library.IsLocked then
+						return
+					end
+					SetPicking(not Keybind.Picking)
+				end)
+
+				ModeButton.MouseButton1Click:Connect(function()
+					if Library.IsLocked then
+						return
+					end
+					local Total = #Modes
+					if Total <= 1 then
+						return
+					end
+					local CurrentIndex = table.find(Modes, Keybind.Mode) or 1
+					local NextMode = Modes[(CurrentIndex % Total) + 1]
+					Keybind:SetMode(NextMode)
+				end)
+
+				Library._KeybindPickers = Library._KeybindPickers or {}
+				table.insert(Library._KeybindPickers, Keybind)
+
+				local KeybindsToggle = {}
+				do
+					local Menu = Library.KeybindMenu
+					if not Menu or not Menu.Container or not Menu.Container.Parent then
+						Library:CreateKeybindPanel(Library.ScreenGui)
+						Menu = Library.KeybindMenu
+					end
+
+					if Menu and Menu.Container then
+						local Row = New("TextButton", {
+							Name = "KeybindsToggle",
+							Parent = Menu.Container,
+							BackgroundColor3 = Theme.Inline,
+							BackgroundTransparency = 1,
+							Size = UDim2.new(1, 0, 0, IsMobile and 30 or 26),
+							Text = "",
+							AutoButtonColor = false,
+							ZIndex = 62,
+						}, {
+							New("UICorner", {CornerRadius = UDim.new(0, 6)}),
+							New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.65}),
+						})
+						Library:AddThemeObject(Row, {BackgroundColor3 = "Inline"})
+						Library:AddThemeObject(Row:FindFirstChildWhichIsA("UIStroke"), {Color = "ElementStroke"})
+
+						local RowLayout = New("Frame", {
+							Parent = Row,
+							BackgroundTransparency = 1,
+							Size = UDim2.fromScale(1, 1),
+							ZIndex = 63,
+						}, {
+							New("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}),
+							New("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}),
+						})
+
+						local Checkbox = New("Frame", {
+							Name = "Checkbox",
+							Parent = RowLayout,
+							BackgroundColor3 = Theme.Inline,
+							BackgroundTransparency = 0.3,
+							Size = UDim2.fromOffset(IsMobile and 18 or 15, IsMobile and 18 or 15),
+							LayoutOrder = 1,
+							ZIndex = 63,
+						}, {
+							New("UICorner", {CornerRadius = UDim.new(0, 4)}),
+							New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
+						})
+						Library:AddThemeObject(Checkbox, {BackgroundColor3 = "Inline"})
+						Library:AddThemeObject(Checkbox:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
+
+						local CheckIcon = New("ImageLabel", {
+							Parent = Checkbox,
+							BackgroundTransparency = 1,
+							Size = UDim2.fromScale(1, 1),
+							ImageColor3 = Theme.Accent,
+							Image = "rbxassetid://6031090981",
+							Visible = false,
+							ZIndex = 64,
+						})
+						Library:AddThemeObject(CheckIcon, {ImageColor3 = "Accent"})
+
+						local RowLabelLabel = New("TextLabel", {
+							Parent = RowLayout,
+							BackgroundTransparency = 1,
+							Size = UDim2.new(1, 0, 1, 0),
+							Font = M.Font,
+							TextSize = IsObsidian and 13 or M.SmallFont + 1,
+							Text = "",
+							TextColor3 = Theme.TextDark,
+							TextXAlignment = Enum.TextXAlignment.Left,
+							TextTruncate = Enum.TextTruncate.AtEnd,
+							LayoutOrder = 2,
+							ZIndex = 63,
+						})
+						Library:AddThemeObject(RowLabelLabel, {TextColor3 = "TextDark"})
+
+						function KeybindsToggle:Display(State)
+							if Keybind.Mode == "Press" then
+								RowLabelLabel.TextTransparency = 0.3
+								CheckIcon.Visible = false
+								return
+							end
+							if Keybind.Mode == "Always" then
+								CheckIcon.Visible = true
+								RowLabelLabel.TextTransparency = 0
+								return
+							end
+							CheckIcon.Visible = State and true or false
+							RowLabelLabel.TextColor3 = State and Theme.Accent or Theme.TextDark
+							RowLabelLabel.TextTransparency = State and 0 or 0.2
+						end
+
+						function KeybindsToggle:SetText(NewText)
+							RowLabelLabel.Text = NewText
+						end
+
+						function KeybindsToggle:SetVisibility(Visibility)
+							Row.Visible = Visibility and true or false
+						end
+
+						KeybindsToggle.Holder = Row
+						KeybindsToggle.Checkbox = Checkbox
+						KeybindsToggle.CheckIcon = CheckIcon
+						KeybindsToggle.Loaded = true
+
+						table.insert(Connections, Row.MouseButton1Click:Connect(function()
+							if Keybind.Mode == "Press" then
+								Keybind.DoClick()
+								return
+							end
+							if Keybind.Mode ~= "Toggle" then
+								return
+							end
+							Keybind.Toggled = not Keybind.Toggled
+							Keybind.DoClick()
+						end))
+
+						Library._KeybindToggles = Library._KeybindToggles or {}
+						table.insert(Library._KeybindToggles, KeybindsToggle)
+
+						if not NoUI then
+							KeybindsToggle:SetText(("[%s] %s"):format(Keybind.Value, Keybind.Text))
+							KeybindsToggle:Display(Keybind:GetState())
+						else
+							Row.Visible = false
+						end
+					end
+				end
+
+				self:RegisterFlag(Flag, BindObj)
+				return BindObj
+			end
+
+			Group.AddKeybind = Group.AddKeyPicker
 
 			function Group:AddLabel(Text)
 				local Label = New("TextLabel", {
@@ -6077,7 +6118,7 @@ function Library:CreateWindow(Options)
 				local Panel = New("Frame", {
 					Parent = Container,
 					BackgroundColor3 = Library.Theme.Inline,
-					BackgroundTransparency = 0.18,
+					BackgroundTransparency = 0.5,
 					BorderSizePixel = 0,
 					ClipsDescendants = true,
 					Size = UDim2.new(1, 0, 0, Height),
@@ -6376,26 +6417,87 @@ function Library:CreateWindow(Options)
 	Library._Window = Window
 
 	Track(UserInputService.InputBegan:Connect(function(Input, GameProcessed)
-		if GameProcessed then
-			return
-		end
 		if Library._Window ~= Window or Window._Destroyed then
 			return
 		end
-		if not Library.KeybindEnabled or Input.KeyCode ~= Library.ToggleKeybind then
+		local Pickers = Library._KeybindPickers
+		local PickingPicker = nil
+		if Pickers then
+			for _, Picker in ipairs(Pickers) do
+				if Picker.Picking then
+					PickingPicker = Picker
+					break
+				end
+			end
+		end
+
+		if PickingPicker and Input.UserInputType == Enum.UserInputType.Keyboard then
+			if Input.KeyCode ~= Enum.KeyCode.Unknown then
+				PickingPicker.Picking = false
+				if Input.KeyCode == Enum.KeyCode.Backspace or Input.KeyCode == Enum.KeyCode.Escape then
+					PickingPicker.Value = "None"
+				else
+					PickingPicker.Value = Input.KeyCode.Name
+				end
+				SafeCallChanged(PickingPicker)
+				RefreshKeybindPicker(PickingPicker)
+			end
 			return
 		end
-		if Library.KeybindPanel then
-			local Target = not Library.KeybindPanel.Visible
-			Library.KeybindPanel:SetVisible(Target)
+
+		if Input.UserInputType ~= Enum.UserInputType.Keyboard then
 			return
 		end
-		Library:CreateKeybindPanel()
-		if Library.KeybindPanel then
-			Library.KeybindPanel:SetVisible(true)
+		if Input.KeyCode == Enum.KeyCode.Unknown then
 			return
 		end
-		Library:Toggle()
+		if GameProcessed and not UserInputService:GetFocusedTextBox() then
+			return
+		end
+		if UserInputService:GetFocusedTextBox() then
+			return
+		end
+
+		if Input.KeyCode == Library.ToggleKeybind then
+			Library:Toggle()
+			return
+		end
+
+		if Pickers then
+			for _, Picker in ipairs(Pickers) do
+				if Picker.Value == Input.KeyCode.Name and not Picker.Picking then
+					if Picker.Mode == "Toggle" then
+						Picker.Toggled = not Picker.Toggled
+						FireKeybind(Picker)
+					elseif Picker.Mode == "Press" then
+						Picker.Toggled = true
+						FireKeybind(Picker)
+						Picker.Toggled = false
+					elseif Picker.Mode == "Hold" then
+						Picker.Holding = true
+						FireKeybind(Picker)
+					elseif Picker.Mode == "Always" then
+						FireKeybind(Picker)
+					end
+				end
+			end
+		end
+	end))
+
+	Track(UserInputService.InputEnded:Connect(function(Input)
+		if Input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return
+		end
+		local Pickers = Library._KeybindPickers
+		if not Pickers then
+			return
+		end
+		for _, Picker in ipairs(Pickers) do
+			if Picker.Mode == "Hold" and Picker.Value == Input.KeyCode.Name then
+				Picker.Holding = false
+				FireKeybind(Picker)
+			end
+		end
 	end))
 
 	if MobileButton then
@@ -6450,14 +6552,6 @@ function Library:CreateWindow(Options)
 	end)
 
 	task.delay(3, FinishLoad)
-
-	if self.KeybindEnabled then
-		pcall(function()
-			if not self.KeybindPanel or not self.KeybindPanel.Frame or not self.KeybindPanel.Frame.Parent then
-				self:CreateKeybindPanel()
-			end
-		end)
-	end
 
 	return Window
 end

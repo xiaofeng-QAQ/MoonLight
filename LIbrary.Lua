@@ -297,6 +297,41 @@ local function ResolveImage(Url, Info)
 	return Url
 end
 
+local function GetUrlExtension(Url)
+	local Clean = string.gsub(tostring(Url or ""), "[?#].*$", "")
+	return string.match(string.lower(Clean), "%.(%w+)$")
+end
+
+local function IsVideoUrl(Url)
+	local Ext = GetUrlExtension(Url)
+	return Ext == "webm" or Ext == "mp4" or Ext == "mov" or Ext == "ogv"
+end
+
+local function ResolveBackgroundImage(Url)
+	if type(Url) == "number" then
+		return "rbxassetid://" .. tostring(Url)
+	end
+	if not Url or Url == "" then
+		return ""
+	end
+	if IsHttpUrl(Url) and not IsVideoUrl(Url) then
+		local Ext = GetUrlExtension(Url) or "png"
+		return Library:DownloadImage(Url, {Folder = "MoonLight/backgrounds", Extension = Ext})
+	end
+	return Url
+end
+
+local function ResolveBackgroundVideo(Url)
+	if not Url or Url == "" then
+		return ""
+	end
+	if IsHttpUrl(Url) and IsVideoUrl(Url) then
+		local Ext = GetUrlExtension(Url) or "webm"
+		return Library:DownloadVideo(Url, {Folder = "MoonLight/backgrounds", Extension = Ext})
+	end
+	return Url
+end
+
 local function BuildSpriteFrames(Info)
 	local Frames = {}
 	if type(Info.Frames) == "table" then
@@ -539,6 +574,16 @@ function Library:UpdateTheme()
 					Entry.Object[Property] = self.Theme[Key]
 				end)
 			end
+		end
+	end
+	for Index = #(self._Toggles or {}), 1, -1 do
+		local Toggle = self._Toggles[Index]
+		if Toggle and Toggle.Render then
+			pcall(function()
+				Toggle.Render()
+			end)
+		else
+			table.remove(self._Toggles, Index)
 		end
 	end
 	if self._RefreshBackground then
@@ -1989,7 +2034,7 @@ function Library:CreateWindow(Options)
 		end)
 	end)
 
-	self:SetBlur(true)
+	self:SetBlur(false)
 
 	local NotifyContainer = New("Frame", {
 		Name = "Notifications",
@@ -2106,28 +2151,6 @@ function Library:CreateWindow(Options)
 	})
 	self:AddThemeObject(MainGradient, {Color = "GradientColorSequence", Rotation = "GradientRotation"})
 
-	local Specular = New("Frame", {
-		Name = "LiquidSpecular",
-		Parent = Main,
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.7,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0.38, 0),
-		Position = UDim2.new(0, 0, 0, 0),
-		ZIndex = 1,
-	}, {
-		New("UICorner", {CornerRadius = UDim.new(0, M.Corner)}),
-		New("UIGradient", {
-			Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.6),
-				NumberSequenceKeypoint.new(0.5, 0.15),
-				NumberSequenceKeypoint.new(1, 0.7),
-			}),
-			Rotation = 90,
-		}),
-	})
-
 	local BackgroundImageLabel = New("ImageLabel", {
 		Name = "BackgroundImage",
 		Parent = Main,
@@ -2139,9 +2162,20 @@ function Library:CreateWindow(Options)
 		ImageTransparency = Theme.BackgroundImage ~= "" and 0.35 or 1,
 		ZIndex = 0,
 	})
+	local BackgroundVideoFrame = New("VideoFrame", {
+		Name = "BackgroundVideo",
+		Parent = Main,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Video = "",
+		Visible = false,
+		ZIndex = 0,
+	})
 	local MainCorner = Main:FindFirstChildWhichIsA("UICorner")
 	if MainCorner then
 		MainCorner:Clone().Parent = BackgroundImageLabel
+		MainCorner:Clone().Parent = BackgroundVideoFrame
 	end
 	self:AddThemeObject(BackgroundImageLabel, {Image = "BackgroundImage"})
 
@@ -2149,8 +2183,24 @@ function Library:CreateWindow(Options)
 
 	local function RefreshBackgroundImage()
 		local Image = Library.Theme.BackgroundImage or ""
-		BackgroundImageLabel.Image = Image
-		BackgroundImageLabel.ImageTransparency = Image ~= "" and 0.35 or 1
+		local ResolvedVideo = ResolveBackgroundVideo(Image)
+		if ResolvedVideo ~= "" and ResolvedVideo ~= false then
+			BackgroundImageLabel.Image = ""
+			BackgroundImageLabel.ImageTransparency = 1
+			BackgroundVideoFrame.Video = ResolvedVideo
+			BackgroundVideoFrame.Visible = true
+			pcall(function()
+				BackgroundVideoFrame:Play()
+			end)
+			return
+		end
+		BackgroundVideoFrame.Visible = false
+		pcall(function()
+			BackgroundVideoFrame:Pause()
+		end)
+		local Resolved = ResolveBackgroundImage(Image)
+		BackgroundImageLabel.Image = Resolved
+		BackgroundImageLabel.ImageTransparency = Resolved ~= "" and 0.35 or 1
 	end
 	RefreshBackgroundImage()
 	Library._RefreshBackground = RefreshBackgroundImage
@@ -2468,7 +2518,7 @@ function Library:CreateWindow(Options)
 			New("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}),
 			New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4)}),
 		})
-		self:AddThemeObject(Sidebar, {BackgroundColor3 = "Background"})
+		self:AddThemeObject(Sidebar, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
 		self:AddThemeObject(Sidebar:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
 		PageContainer = New("Frame", {
@@ -3464,7 +3514,7 @@ function Library:CreateWindow(Options)
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = Value and UDim2.new(1, -(KnobSize + Inset), 0.5, 0) or UDim2.new(0, Inset, 0.5, 0),
 					Size = UDim2.fromOffset(KnobSize, KnobSize),
-					BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+					BackgroundColor3 = Value and Color3.fromRGB(255, 255, 255) or Theme.Text,
 					BorderSizePixel = 0,
 					ZIndex = 6,
 				}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
@@ -3475,11 +3525,11 @@ function Library:CreateWindow(Options)
 					if Value then
 						Tween(Holder, 0.18, {BackgroundColor3 = Library.Theme.Accent})
 						Tween(HolderStroke, 0.18, {Color = Library.Theme.Accent})
-						Tween(Knob, 0.18, {Position = UDim2.new(1, -(KnobSize + Inset), 0.5, 0)})
+						Tween(Knob, 0.18, {Position = UDim2.new(1, -(KnobSize + Inset), 0.5, 0), BackgroundColor3 = Color3.fromRGB(255, 255, 255)})
 					else
-						Tween(Holder, 0.18, {BackgroundColor3 = Library.Theme.Inline})
+						Tween(Holder, 0.18, {BackgroundColor3 = Library.Theme.Outline})
 						Tween(HolderStroke, 0.18, {Color = Library.Theme.ElementStroke})
-						Tween(Knob, 0.18, {Position = UDim2.new(0, Inset, 0.5, 0)})
+						Tween(Knob, 0.18, {Position = UDim2.new(0, Inset, 0.5, 0), BackgroundColor3 = Library.Theme.Text})
 					end
 				end
 
@@ -3494,6 +3544,10 @@ function Library:CreateWindow(Options)
 				function ToggleObj:GetValue()
 					return Value
 				end
+				ToggleObj.Render = Render
+
+				Library._Toggles = Library._Toggles or {}
+				table.insert(Library._Toggles, ToggleObj)
 
 				Holder.MouseButton1Click:Connect(function()
 					ToggleObj:SetValue(not Value)
@@ -5083,6 +5137,10 @@ function Library:CreateWindow(Options)
 
 				PickerButton.MouseButton1Click:Connect(function()
 					if Library.IsLocked then
+						return
+					end
+					if IsMobile and Keybind.Mode == "Toggle" then
+						Keybind:DoClick()
 						return
 					end
 					SetPicking(not Keybind.Picking)

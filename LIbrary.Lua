@@ -119,7 +119,7 @@ local function ComputeMetrics(Style)
 			RowHeight = 18,
 			ItemHeight = 20,
 			ButtonHeight = 21,
-			SliderHeight = 33,
+			SliderHeight = 40,
 			SidebarWidth = math.max(64, math.floor(Width * 0.3)),
 			TopbarHeight = 48,
 			FooterHeight = 20,
@@ -666,7 +666,7 @@ function Library:CreateKeybindPanel(Parent)
 			Rotation = 90,
 		}),
 	})
-	self:AddThemeObject(Frame, {BackgroundColor3 = "Background"})
+	self:AddThemeObject(Frame, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
 	self:AddThemeObject(Frame:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
 	local Divider = New("Frame", {
@@ -2977,11 +2977,11 @@ function Library:CreateWindow(Options)
 		if Library.Open then
 			Library:SetBlur(true)
 			Main.Visible = true
-			Tween(Main, 0.24, {BackgroundTransparency = 0.5})
+			Tween(Main, 0.24, {BackgroundTransparency = Library.Theme.GlassTransparency})
 			Tween(MainScale, 0.24, {Scale = M.Scale})
 		else
 			Library:SetBlur(false)
-			Tween(Main, 0.2, {BackgroundTransparency = 0.6})
+			Tween(Main, 0.2, {BackgroundTransparency = Library.Theme.GlassTransparency})
 			local T = Tween(MainScale, 0.2, {Scale = M.Scale * 0.96})
 			T.Completed:Connect(function()
 				if not Library.Open then
@@ -3004,6 +3004,7 @@ function Library:CreateWindow(Options)
 		local TabPage
 		local TabLeft
 		local TabRight
+		local ColumnSetSide
 
 		if IsObsidian then
 			TabButton = New("TextButton", {
@@ -3080,6 +3081,95 @@ function Library:CreateWindow(Options)
 
 			TabLeft = MakeColumn(Vector2.new(0, 0), UDim2.fromOffset(0, 0))
 			TabRight = MakeColumn(Vector2.new(1, 0), UDim2.fromScale(1, 0))
+
+			local SegmentBar = New("Frame", {
+				Name = "ColumnSegment",
+				Parent = TabPage,
+				Position = UDim2.new(0, 0, 0, 0),
+				Size = UDim2.new(1, 0, 0, 30),
+				BackgroundTransparency = 1,
+				ZIndex = 3,
+			})
+			local SegHolder = New("Frame", {
+				Parent = SegmentBar,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(180, 26),
+				BackgroundColor3 = Theme.Inline,
+				BorderSizePixel = 0,
+				ZIndex = 3,
+			}, {New("UICorner", {CornerRadius = UDim.new(0, 6)})})
+			self:AddThemeObject(SegHolder, {BackgroundColor3 = "Inline"})
+			local SegIndicator = New("Frame", {
+				Name = "Indicator",
+				Parent = SegHolder,
+				Size = UDim2.new(0.5, -3, 1, -4),
+				Position = UDim2.new(0, 2, 0.5, 0),
+				AnchorPoint = Vector2.new(0, 0.5),
+				BackgroundColor3 = Theme.Accent,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			}, {New("UICorner", {CornerRadius = UDim.new(0, 5)})})
+			self:AddThemeObject(SegIndicator, {BackgroundColor3 = "Accent"})
+
+			local function MakeSegLabel(Text, Pos)
+				local B = New("TextButton", {
+					Parent = SegHolder,
+					Size = UDim2.new(0.5, -3, 1, -4),
+					Position = Pos,
+					AnchorPoint = Vector2.new(0, 0.5),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Font = M.Font,
+					TextSize = 13,
+					Text = Text,
+					TextColor3 = Theme.Text,
+					ZIndex = 6,
+				})
+				self:AddThemeObject(B, {TextColor3 = "Text"})
+				return B
+			end
+			local SegLeft = MakeSegLabel("Left", UDim2.new(0, 2, 0.5, 0))
+			local SegRight = MakeSegLabel("Right", UDim2.new(0.5, 1, 0.5, 0))
+
+			for _, Col in ipairs({TabLeft, TabRight}) do
+				Col.Position = UDim2.new(Col == TabRight and 1 or 0, 0, 0, 34)
+				Col.Size = UDim2.new(0.5, -3, 1, -34)
+			end
+
+			local ActiveSide = 0
+			local function SetSide(Side)
+				if ActiveSide == Side then
+					Side = 0
+				end
+				ActiveSide = Side
+				if Side == 1 then
+					SegIndicator.Position = UDim2.new(0, 2, 0.5, 0)
+					TabLeft.Size = UDim2.new(1, 0, 1, -34)
+					TabLeft.Position = UDim2.new(0, 0, 0, 34)
+					TabRight.Visible = false
+					SegLeft.TextColor3 = Theme.Background
+					SegRight.TextColor3 = Theme.Text
+				elseif Side == 2 then
+					SegIndicator.Position = UDim2.new(0.5, 1, 0.5, 0)
+					TabRight.Size = UDim2.new(1, 0, 1, -34)
+					TabRight.Position = UDim2.new(0, 0, 0, 34)
+					TabLeft.Visible = false
+					SegRight.TextColor3 = Theme.Background
+					SegLeft.TextColor3 = Theme.Text
+				else
+					SegIndicator.Position = UDim2.new(0, 2, 0.5, 0)
+					TabLeft.Visible = true
+					TabRight.Visible = true
+					TabLeft.Size = UDim2.new(0.5, -3, 1, -34)
+					TabRight.Size = UDim2.new(0.5, -3, 1, -34)
+					SegLeft.TextColor3 = Theme.Text
+					SegRight.TextColor3 = Theme.Text
+				end
+			end
+			SegLeft.MouseButton1Click:Connect(function() SetSide(1) end)
+			SegRight.MouseButton1Click:Connect(function() SetSide(2) end)
+			ColumnSetSide = SetSide
 		else
 			TabButton = New("TextButton", {
 				Parent = Sidebar,
@@ -3177,6 +3267,9 @@ function Library:CreateWindow(Options)
 			Hidden = Hidden,
 		}
 		setmetatable(Tab, {__index = Library})
+		if IsObsidian and ColumnSetSide then
+			Tab.SetSide = ColumnSetSide
+		end
 
 		local function Activate()
 			if ActiveTab == Tab then
@@ -3497,7 +3590,7 @@ function Library:CreateWindow(Options)
 					AnchorPoint = Vector2.new(1, 0.5),
 					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
 					Size = UDim2.fromOffset(HolderW, HolderH),
-					BackgroundColor3 = Value and Theme.Accent or Theme.Inline,
+					BackgroundColor3 = Value and Theme.Accent or Theme.Outline,
 					BorderSizePixel = 0,
 					Text = "",
 					AutoButtonColor = false,
@@ -3741,13 +3834,8 @@ function Library:CreateWindow(Options)
 						ZIndex = 6,
 					}, {
 						New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-						New("UIGradient", {
-							Color = ColorSequence.new({
-								ColorSequenceKeypoint.new(0, Theme.Accent),
-								ColorSequenceKeypoint.new(1, Theme.AccentDark),
-							}),
-						}),
 					})
+					self:AddThemeObject(Fill, {BackgroundColor3 = "Accent"})
 
 					local Knob = New("Frame", {
 						Parent = TrackFrame,
@@ -3761,6 +3849,7 @@ function Library:CreateWindow(Options)
 						New("UICorner", {CornerRadius = UDim.new(1, 0)}),
 						New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = 0.6}),
 					})
+					self:AddThemeObject(Knob, {BackgroundColor3 = "Accent"})
 
 					local Hitbox = New("Frame", {
 						Parent = Root,
@@ -3939,7 +4028,7 @@ function Library:CreateWindow(Options)
 					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
 				})
-				self:AddThemeObject(Popup, {BackgroundColor3 = "Inline"})
+				self:AddThemeObject(Popup, {BackgroundColor3 = "Inline", BackgroundTransparency = "GlassTransparency"})
 				self:AddThemeObject(Popup:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
 				local Scroll = New("ScrollingFrame", {
@@ -4285,6 +4374,7 @@ function Library:CreateWindow(Options)
 					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
 				})
+				self:AddThemeObject(Popup, {BackgroundColor3 = "Inline", BackgroundTransparency = "GlassTransparency"})
 				local Scroll = New("ScrollingFrame", {
 					Parent = Popup,
 					BackgroundTransparency = 1,
@@ -4563,7 +4653,7 @@ function Library:CreateWindow(Options)
 					New("UIPadding", {PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}),
 					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8)}),
 				})
-				self:AddThemeObject(Picker, {BackgroundColor3 = "Inline"})
+				self:AddThemeObject(Picker, {BackgroundColor3 = "Inline", BackgroundTransparency = "GlassTransparency"})
 				self:AddThemeObject(Picker:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
 				local SVRow = New("Frame", {
@@ -5275,8 +5365,8 @@ function Library:CreateWindow(Options)
 							if Keybind.Mode ~= "Toggle" then
 								return
 							end
-							Keybind.Toggled = not Keybind.Toggled
 							Keybind.DoClick()
+							Keybind:Update()
 						end))
 
 						Library._KeybindToggles = Library._KeybindToggles or {}
@@ -6582,7 +6672,7 @@ function Library:CreateWindow(Options)
 			return
 		end
 		Main.Visible = true
-		Tween(Main, 0.3, {BackgroundTransparency = 0.5})
+		Tween(Main, 0.3, {BackgroundTransparency = Library.Theme.GlassTransparency})
 		Tween(MainScale, 0.3, {Scale = M.Scale})
 		Library:SetSnowEnabled(Library.SnowEnabled)
 	end

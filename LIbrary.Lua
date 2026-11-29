@@ -2141,11 +2141,11 @@ function Library:CreateWindow(Options)
 		Parent = Main,
 		Color = Theme.GradientColorSequence,
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.25),
-			NumberSequenceKeypoint.new(0.2, 0.5),
-			NumberSequenceKeypoint.new(0.45, 0.6),
-			NumberSequenceKeypoint.new(0.72, 0.45),
-			NumberSequenceKeypoint.new(1, 0.3),
+			NumberSequenceKeypoint.new(0, 0.92),
+			NumberSequenceKeypoint.new(0.2, 0.95),
+			NumberSequenceKeypoint.new(0.45, 0.97),
+			NumberSequenceKeypoint.new(0.72, 0.95),
+			NumberSequenceKeypoint.new(1, 0.93),
 		}),
 		Rotation = 55,
 	})
@@ -2159,7 +2159,7 @@ function Library:CreateWindow(Options)
 		Size = UDim2.fromScale(1, 1),
 		ScaleType = Enum.ScaleType.Crop,
 		Image = Theme.BackgroundImage,
-		ImageTransparency = Theme.BackgroundImage ~= "" and 0.35 or 1,
+		ImageTransparency = Theme.BackgroundImage ~= "" and 0.7 or 1,
 		ZIndex = 0,
 	})
 	local BackgroundVideoFrame = New("VideoFrame", {
@@ -2200,7 +2200,7 @@ function Library:CreateWindow(Options)
 		end)
 		local Resolved = ResolveBackgroundImage(Image)
 		BackgroundImageLabel.Image = Resolved
-		BackgroundImageLabel.ImageTransparency = Resolved ~= "" and 0.35 or 1
+		BackgroundImageLabel.ImageTransparency = Resolved ~= "" and 0.7 or 1
 	end
 	RefreshBackgroundImage()
 	Library._RefreshBackground = RefreshBackgroundImage
@@ -3004,7 +3004,6 @@ function Library:CreateWindow(Options)
 		local TabPage
 		local TabLeft
 		local TabRight
-		local ColumnSetSide
 
 		if IsObsidian then
 			TabButton = New("TextButton", {
@@ -3081,95 +3080,6 @@ function Library:CreateWindow(Options)
 
 			TabLeft = MakeColumn(Vector2.new(0, 0), UDim2.fromOffset(0, 0))
 			TabRight = MakeColumn(Vector2.new(1, 0), UDim2.fromScale(1, 0))
-
-			local SegmentBar = New("Frame", {
-				Name = "ColumnSegment",
-				Parent = TabPage,
-				Position = UDim2.new(0, 0, 0, 0),
-				Size = UDim2.new(1, 0, 0, 30),
-				BackgroundTransparency = 1,
-				ZIndex = 3,
-			})
-			local SegHolder = New("Frame", {
-				Parent = SegmentBar,
-				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, 0, 0.5, 0),
-				Size = UDim2.fromOffset(180, 26),
-				BackgroundColor3 = Theme.Inline,
-				BorderSizePixel = 0,
-				ZIndex = 3,
-			}, {New("UICorner", {CornerRadius = UDim.new(0, 6)})})
-			self:AddThemeObject(SegHolder, {BackgroundColor3 = "Inline"})
-			local SegIndicator = New("Frame", {
-				Name = "Indicator",
-				Parent = SegHolder,
-				Size = UDim2.new(0.5, -3, 1, -4),
-				Position = UDim2.new(0, 2, 0.5, 0),
-				AnchorPoint = Vector2.new(0, 0.5),
-				BackgroundColor3 = Theme.Accent,
-				BorderSizePixel = 0,
-				ZIndex = 4,
-			}, {New("UICorner", {CornerRadius = UDim.new(0, 5)})})
-			self:AddThemeObject(SegIndicator, {BackgroundColor3 = "Accent"})
-
-			local function MakeSegLabel(Text, Pos)
-				local B = New("TextButton", {
-					Parent = SegHolder,
-					Size = UDim2.new(0.5, -3, 1, -4),
-					Position = Pos,
-					AnchorPoint = Vector2.new(0, 0.5),
-					BackgroundTransparency = 1,
-					BorderSizePixel = 0,
-					Font = M.Font,
-					TextSize = 13,
-					Text = Text,
-					TextColor3 = Theme.Text,
-					ZIndex = 6,
-				})
-				self:AddThemeObject(B, {TextColor3 = "Text"})
-				return B
-			end
-			local SegLeft = MakeSegLabel("Left", UDim2.new(0, 2, 0.5, 0))
-			local SegRight = MakeSegLabel("Right", UDim2.new(0.5, 1, 0.5, 0))
-
-			for _, Col in ipairs({TabLeft, TabRight}) do
-				Col.Position = UDim2.new(Col == TabRight and 1 or 0, 0, 0, 34)
-				Col.Size = UDim2.new(0.5, -3, 1, -34)
-			end
-
-			local ActiveSide = 0
-			local function SetSide(Side)
-				if ActiveSide == Side then
-					Side = 0
-				end
-				ActiveSide = Side
-				if Side == 1 then
-					SegIndicator.Position = UDim2.new(0, 2, 0.5, 0)
-					TabLeft.Size = UDim2.new(1, 0, 1, -34)
-					TabLeft.Position = UDim2.new(0, 0, 0, 34)
-					TabRight.Visible = false
-					SegLeft.TextColor3 = Theme.Background
-					SegRight.TextColor3 = Theme.Text
-				elseif Side == 2 then
-					SegIndicator.Position = UDim2.new(0.5, 1, 0.5, 0)
-					TabRight.Size = UDim2.new(1, 0, 1, -34)
-					TabRight.Position = UDim2.new(0, 0, 0, 34)
-					TabLeft.Visible = false
-					SegRight.TextColor3 = Theme.Background
-					SegLeft.TextColor3 = Theme.Text
-				else
-					SegIndicator.Position = UDim2.new(0, 2, 0.5, 0)
-					TabLeft.Visible = true
-					TabRight.Visible = true
-					TabLeft.Size = UDim2.new(0.5, -3, 1, -34)
-					TabRight.Size = UDim2.new(0.5, -3, 1, -34)
-					SegLeft.TextColor3 = Theme.Text
-					SegRight.TextColor3 = Theme.Text
-				end
-			end
-			SegLeft.MouseButton1Click:Connect(function() SetSide(1) end)
-			SegRight.MouseButton1Click:Connect(function() SetSide(2) end)
-			ColumnSetSide = SetSide
 		else
 			TabButton = New("TextButton", {
 				Parent = Sidebar,
@@ -3267,9 +3177,6 @@ function Library:CreateWindow(Options)
 			Hidden = Hidden,
 		}
 		setmetatable(Tab, {__index = Library})
-		if IsObsidian and ColumnSetSide then
-			Tab.SetSide = ColumnSetSide
-		end
 
 		local function Activate()
 			if ActiveTab == Tab then

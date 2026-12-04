@@ -47,16 +47,12 @@ local function GetViewport()
 end
 
 local MoonlightStyle = "MoonLight"
-local ObsidianStyle = "Obsidian"
 
 local StyleAliases = {
 	moonlight = MoonlightStyle,
 	["moon light"] = MoonlightStyle,
 	moon = MoonlightStyle,
-	obsidian = ObsidianStyle,
-	obsidan = ObsidianStyle,
 }
-
 local function NormalizeStyle(Name)
 	if type(Name) ~= "string" then
 		return nil
@@ -71,7 +67,7 @@ local Library = {
 	Open = true,
 	IsLocked = false,
 	ToggleKeybind = Enum.KeyCode.RightShift,
-	KeybindEnabled = true,
+	KeybindEnabled = false,
 	Flags = {},
 	ThemeObjects = {},
 	Signals = {ThemeChanged = Signal.new()},
@@ -100,44 +96,6 @@ Library._Connections = {}
 local function ComputeMetrics(Style)
 	local Viewport = GetViewport()
 
-	if Style == ObsidianStyle then
-		local Width, Height
-		if IsMobile then
-			Width = math.clamp(Viewport.X * 0.94, 320, 720)
-			Height = math.clamp(Viewport.Y * 0.78, 300, 640)
-			Width = math.min(Width, math.max(200, Viewport.X - 16))
-			Height = math.min(Height, math.max(200, Viewport.Y - 24))
-		else
-			Width = math.clamp(720, 480, math.max(1, Viewport.X - 64))
-			Height = math.clamp(600, 360, math.max(1, Viewport.Y - 64))
-		end
-		local Scale = 1
-
-		return {
-			Style = Style,
-			IsObsidian = true,
-			RowHeight = 18,
-			ItemHeight = 20,
-			ButtonHeight = 21,
-			SliderHeight = 40,
-			SidebarWidth = math.max(64, math.floor(Width * 0.3)),
-			TopbarHeight = 48,
-			FooterHeight = 20,
-			FontSize = 14,
-			SmallFont = 13,
-			MainW = Width,
-			MainH = Height,
-			MainSize = UDim2.fromOffset(Width, Height),
-			Scale = Scale,
-			Corner = 4,
-			Font = Enum.Font.Code,
-			FontBold = Enum.Font.Code,
-			ToggleW = 32,
-			ToggleH = 18,
-			ToggleKnob = 14,
-		}
-	end
-
 	local Width, Height
 	if IsMobile then
 		Width = math.clamp(Viewport.X * 0.94, 340, 720)
@@ -150,7 +108,6 @@ local function ComputeMetrics(Style)
 
 	return {
 		Style = Style,
-		IsObsidian = false,
 		RowHeight = IsMobile and 32 or 27,
 		ItemHeight = IsMobile and 28 or 23,
 		ButtonHeight = IsMobile and 32 or 27,
@@ -605,7 +562,7 @@ function Library:SetLocked(State)
 end
 
 function Library:GetStyleList()
-	return {MoonlightStyle, ObsidianStyle}
+	return {MoonlightStyle}
 end
 
 function Library:SetStyle(Name, Silent)
@@ -816,6 +773,7 @@ function Library:CreateKeybindPanel(Parent)
 	self.KeybindFrame = Frame
 	self.KeybindContainer = Container
 	self.KeybindMenu = KeybindMenu
+	Frame.Visible = Library.Open == true and self.KeybindEnabled ~= false
 	return KeybindMenu
 end
 
@@ -1753,7 +1711,6 @@ function Library:Notify(Info)
 		return nil
 	end
 
-	local IsObsidian = self.Style == ObsidianStyle
 	local Variant = Info.Type or Info.Variant or "Info"
 	local VariantColors = {
 		Info = self.Theme.Accent,
@@ -1782,7 +1739,7 @@ function Library:Notify(Info)
 		LayoutOrder = -Id,
 		Position = UDim2.fromOffset(40, 0),
 	}, {
-		New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 4 or 8)}),
+		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
 		New("UIStroke", {Color = self.Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 		New("UIPadding", {PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}),
 		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5)}),
@@ -2008,7 +1965,6 @@ function Library:CreateWindow(Options)
 
 	local Style = self.Style
 	local M = ComputeMetrics(Style)
-	local IsObsidian = M.IsObsidian
 	self.Metrics = M
 	self.Open = true
 
@@ -2117,7 +2073,7 @@ function Library:CreateWindow(Options)
 
 	local MainSize = M.MainSize
 
-	local Main = New(IsObsidian and "TextButton" or "Frame", {
+	local Main = New("Frame", {
 		Name = "Main",
 		Parent = ScreenGui,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -2128,8 +2084,8 @@ function Library:CreateWindow(Options)
 		BorderSizePixel = 0,
 		Visible = false,
 		ClipsDescendants = true,
-		AutoButtonColor = IsObsidian and false or nil,
-		Text = IsObsidian and "" or nil,
+		AutoButtonColor = nil,
+		Text = nil,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, M.Corner)}),
 		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
@@ -2217,9 +2173,6 @@ function Library:CreateWindow(Options)
 	MakeDraggable(Topbar, Main, Library)
 
 	local TopButtonSize = IsMobile and 24 or 22
-	if IsObsidian then
-		TopButtonSize = 22
-	end
 
 	local function TopButton(Offset, IconName, FallbackText)
 		local Button = New("TextButton", {
@@ -2235,7 +2188,7 @@ function Library:CreateWindow(Options)
 			ZIndex = 2,
 		})
 
-		local IconImage = CreateIcon(Button, IconName, IsObsidian and 15 or 12, Theme.TextDark)
+		local IconImage = CreateIcon(Button, IconName, 12, Theme.TextDark)
 		local Fallback
 		if not IconImage then
 			Fallback = New("TextLabel", {
@@ -2271,7 +2224,7 @@ function Library:CreateWindow(Options)
 	local CloseBtn, CloseTint = TopButton(-8, "x", "X")
 
 	local function RefreshLockVisual()
-		local Design = IsObsidian and 15 or 12
+		local Design = 12
 		local IconImage = LockBtn:FindFirstChildWhichIsA("ImageLabel")
 		if IconImage then
 			SetIcon(IconImage, Library.IsLocked and "lock" or "lock-open")
@@ -2301,247 +2254,104 @@ function Library:CreateWindow(Options)
 	local HeaderLine
 	local Divider
 
-	if IsObsidian then
-		local TitleHolder = New("Frame", {
+	local TitleOffset = 12
+	if TitleIcon ~= "" then
+		local IconImage = New("ImageLabel", {
 			Parent = Topbar,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(0, SidebarWidth, 1, 0),
-		})
-
-		if TitleIcon ~= "" then
-			local IconImage = New("ImageLabel", {
-				Parent = TitleHolder,
-				BackgroundTransparency = 1,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.fromOffset(12, 0.5),
-				Size = UDim2.fromOffset(24, 24),
-				Image = TitleIcon,
-				ZIndex = 2,
-			})
-			IconImage.Position = UDim2.new(0, 12, 0.5, 0)
-		elseif CreateIcon(TitleHolder, "moon", 20, Theme.Accent) then
-			local IconImage = TitleHolder:FindFirstChildWhichIsA("ImageLabel")
-			IconImage.AnchorPoint = Vector2.new(0, 0.5)
-			IconImage.Position = UDim2.new(0, 12, 0.5, 0)
-		end
-
-		local HasIcon = TitleHolder:FindFirstChildWhichIsA("ImageLabel") ~= nil
-		local TitleLabel = New("TextLabel", {
-			Parent = TitleHolder,
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(HasIcon and 42 or 12, 0),
-			Size = UDim2.new(1, -(HasIcon and 50 or 20), 1, 0),
-			Font = M.FontBold,
-			TextSize = 18,
-			Text = Title,
-			TextColor3 = Color3.fromRGB(255, 255, 255),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+			Position = UDim2.new(0, 10, 0.5, 0),
+			AnchorPoint = Vector2.new(0, 0.5),
+			Size = UDim2.fromOffset(20, 20),
+			Image = TitleIcon,
 			ZIndex = 2,
 		})
-		self:AddThemeObject(TitleLabel, {TextColor3 = "Text"})
-
-		local SubTitleLabel = New("TextLabel", {
-			Parent = Topbar,
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -92, 0.5, 0),
-			Size = UDim2.fromOffset(90, 16),
-			BackgroundTransparency = 1,
-			Font = M.Font,
-			TextSize = 11,
-			Text = SubTitle,
-			TextColor3 = Theme.TextDark,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			ZIndex = 2,
-		})
-		self:AddThemeObject(SubTitleLabel, {TextColor3 = "TextDark"})
-
-		HeaderLine = New("Frame", {
-			Parent = Main,
-			Position = UDim2.new(0, 0, 0, TopbarHeight),
-			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Theme.Outline,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		})
-		self:AddThemeObject(HeaderLine, {BackgroundColor3 = "Outline"})
-
-		Divider = New("Frame", {
-			Parent = Main,
-			Position = UDim2.fromOffset(SidebarWidth, 0),
-			Size = UDim2.new(0, 1, 1, -(M.FooterHeight + 1)),
-			BackgroundColor3 = Theme.Outline,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		})
-		self:AddThemeObject(Divider, {BackgroundColor3 = "Outline"})
-
-		Sidebar = New("ScrollingFrame", {
-			Parent = Main,
-			BackgroundTransparency = 1,
-			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(0, TopbarHeight + 1),
-			Size = UDim2.new(0, SidebarWidth, 1, -(TopbarHeight + 2 + M.FooterHeight)),
-			CanvasSize = UDim2.new(0, 0, 0, 0),
-			AutomaticCanvasSize = Enum.AutomaticSize.Y,
-			ScrollBarThickness = 0,
-			ScrollingDirection = Enum.ScrollingDirection.Y,
-			ZIndex = 2,
-		}, {
-			New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0)}),
-		})
-
-		PageContainer = New("Frame", {
-			Parent = Main,
-			BackgroundColor3 = Theme.PageBackground,
-			BackgroundTransparency = 0.55,
-			Position = UDim2.fromOffset(SidebarWidth + 1, TopbarHeight + 1),
-			Size = UDim2.new(1, -(SidebarWidth + 1), 1, -(TopbarHeight + 2 + M.FooterHeight)),
-			ZIndex = 2,
-		}, {
-			New("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}),
-		})
-		self:AddThemeObject(PageContainer, {BackgroundColor3 = "PageBackground", BackgroundTransparency = "GlassTransparency"})
-
-		Footer = New("Frame", {
-			Parent = Main,
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 0, 1, 0),
-			Size = UDim2.new(1, 0, 0, M.FooterHeight),
-			BackgroundColor3 = Theme.PageBackground,
-			BackgroundTransparency = 0.6,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		})
-		self:AddThemeObject(Footer, {BackgroundColor3 = "PageBackground", BackgroundTransparency = "GlassTransparency"})
-
-		New("Frame", {
-			Parent = Footer,
-			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Theme.Outline,
-			BorderSizePixel = 0,
-			ZIndex = 3,
-		})
-
-		New("TextLabel", {
-			Parent = Footer,
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Font = M.Font,
-			TextSize = 12,
-			Text = Title .. "  •  " .. SubTitle,
-			TextColor3 = Theme.TextDark,
-			TextTransparency = 0.4,
-			ZIndex = 3,
-		})
-	else
-		local TitleOffset = 12
-		if TitleIcon ~= "" then
-			local IconImage = New("ImageLabel", {
-				Parent = Topbar,
-				BackgroundTransparency = 1,
-				Position = UDim2.new(0, 10, 0.5, 0),
-				AnchorPoint = Vector2.new(0, 0.5),
-				Size = UDim2.fromOffset(20, 20),
-				Image = TitleIcon,
-				ZIndex = 2,
-			})
-			TitleOffset = 36
-		end
-
-		local TitleLabel = New("TextLabel", {
-			Parent = Topbar,
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(TitleOffset, 0),
-			Size = UDim2.new(1, -(TitleOffset + 160), 1, 0),
-			Font = M.FontBold,
-			TextSize = IsMobile and 15 or 16,
-			Text = Title,
-			TextColor3 = Color3.fromRGB(255, 255, 255),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = 2,
-		}, {
-			New("UIGradient", {
-				Color = ColorSequence.new({
-					ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 160, 255)),
-					ColorSequenceKeypoint.new(1, Theme.Accent),
-				}),
-			}),
-		})
-
-		local SubTitleLabel = New("TextLabel", {
-			Parent = Topbar,
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -92, 0.5, 0),
-			Size = UDim2.fromOffset(56, 16),
-			BackgroundTransparency = 1,
-			Font = M.Font,
-			TextSize = M.SmallFont,
-			Text = SubTitle,
-			TextColor3 = Theme.TextDark,
-			TextXAlignment = Enum.TextXAlignment.Right,
-			ZIndex = 2,
-		})
-		self:AddThemeObject(SubTitleLabel, {TextColor3 = "TextDark"})
-
-		New("Frame", {
-			Parent = Main,
-			Position = UDim2.new(0, 0, 0, TopbarHeight),
-			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Theme.Outline,
-			BackgroundTransparency = 0.5,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		})
-		New("Frame", {
-			Parent = Main,
-			Position = UDim2.new(0, 0, 0, TopbarHeight + 1),
-			Size = UDim2.new(1, 0, 0, 1),
-			BackgroundColor3 = Theme.Accent,
-			BackgroundTransparency = 0.6,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		})
-
-		Sidebar = New("Frame", {
-			Parent = Main,
-			Position = UDim2.new(0, 8, 0, TopbarHeight + 10),
-			Size = UDim2.new(0, SidebarWidth, 1, -(TopbarHeight + 18)),
-			BackgroundColor3 = Theme.Background,
-			BackgroundTransparency = 0.55,
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		}, {
-			New("UICorner", {CornerRadius = UDim.new(0, 10)}),
-			New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
-			New("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}),
-			New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4)}),
-		})
-		self:AddThemeObject(Sidebar, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
-		self:AddThemeObject(Sidebar:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
-
-		PageContainer = New("Frame", {
-			Parent = Main,
-			Position = UDim2.new(0, 16 + SidebarWidth, 0, TopbarHeight + 10),
-			Size = UDim2.new(1, -(SidebarWidth + 24), 1, -(TopbarHeight + 18)),
-			BackgroundTransparency = 1,
-			ZIndex = 2,
-		})
+		TitleOffset = 36
 	end
+
+	local TitleLabel = New("TextLabel", {
+		Parent = Topbar,
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(TitleOffset, 0),
+		Size = UDim2.new(1, -(TitleOffset + 160), 1, 0),
+		Font = M.FontBold,
+		TextSize = IsMobile and 15 or 16,
+		Text = Title,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 2,
+	}, {
+		New("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 160, 255)),
+				ColorSequenceKeypoint.new(1, Theme.Accent),
+			}),
+		}),
+	})
+
+	local SubTitleLabel = New("TextLabel", {
+		Parent = Topbar,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -92, 0.5, 0),
+		Size = UDim2.fromOffset(56, 16),
+		BackgroundTransparency = 1,
+		Font = M.Font,
+		TextSize = M.SmallFont,
+		Text = SubTitle,
+		TextColor3 = Theme.TextDark,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		ZIndex = 2,
+	})
+	self:AddThemeObject(SubTitleLabel, {TextColor3 = "TextDark"})
+
+	New("Frame", {
+		Parent = Main,
+		Position = UDim2.new(0, 0, 0, TopbarHeight),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Outline,
+		BackgroundTransparency = 0.5,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	})
+	New("Frame", {
+		Parent = Main,
+		Position = UDim2.new(0, 0, 0, TopbarHeight + 1),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.Accent,
+		BackgroundTransparency = 0.6,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	})
+
+	Sidebar = New("Frame", {
+		Parent = Main,
+		Position = UDim2.new(0, 8, 0, TopbarHeight + 10),
+		Size = UDim2.new(0, SidebarWidth, 1, -(TopbarHeight + 18)),
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, {
+		New("UICorner", {CornerRadius = UDim.new(0, 10)}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}),
+		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4)}),
+	})
+	self:AddThemeObject(Sidebar, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
+	self:AddThemeObject(Sidebar:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
+
+	PageContainer = New("Frame", {
+		Parent = Main,
+		Position = UDim2.new(0, 16 + SidebarWidth, 0, TopbarHeight + 10),
+		Size = UDim2.new(1, -(SidebarWidth + 24), 1, -(TopbarHeight + 18)),
+		BackgroundTransparency = 1,
+		ZIndex = 2,
+	})
 
 	local Minimized = false
 	local MinimizeParts = {Sidebar, PageContainer, Footer, Divider, HeaderLine}
 
 	MinBtn.MouseButton1Click:Connect(function()
 		Minimized = not Minimized
-		if IsObsidian then
-			for _, Part in ipairs(MinimizeParts) do
-				if Part then
-					Part.Visible = not Minimized
-				end
-			end
-		end
 		Tween(Main, 0.25, {
 			Size = Minimized and UDim2.fromOffset(M.MainW, TopbarHeight) or MainSize,
 		})
@@ -2974,6 +2784,9 @@ function Library:CreateWindow(Options)
 		elseif MobileButton then
 			MobileButton.Text = Library.Open and "Close" or "Open"
 		end
+		if Library.KeybindEnabled ~= false and Library.KeybindMenu then
+			Library.KeybindMenu:SetVisible(Library.Open)
+		end
 		if Library.Open then
 			Library:SetBlur(true)
 			Main.Visible = true
@@ -3005,165 +2818,88 @@ function Library:CreateWindow(Options)
 		local TabLeft
 		local TabRight
 
-		if IsObsidian then
-			TabButton = New("TextButton", {
-				Parent = Sidebar,
-				BackgroundColor3 = Theme.Inline,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, 40),
-				LayoutOrder = Order,
-				Text = "",
-				AutoButtonColor = false,
-				ZIndex = 2,
-			}, {New("UICorner", {CornerRadius = UDim.new(0, 0)})})
-			if Hidden then
-				TabButton.Parent = nil
-			end
-			self:AddThemeObject(TabButton, {BackgroundColor3 = "Inline"})
-
-			if Icon and type(Icon) == "string" then
-				TabIcon = CreateIcon(TabButton, Icon, 16, Theme.Accent)
-				if TabIcon then
-					TabIcon.AnchorPoint = Vector2.new(0, 0.5)
-					TabIcon.Position = UDim2.new(0, 12, 0.5, 0)
-					TabIcon.ImageTransparency = 0.5
-				end
-			end
-
-			local LabelOffset = TabIcon and 34 or 12
-			TabLabel = New("TextLabel", {
-				Parent = TabButton,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(LabelOffset, 0),
-				Size = UDim2.new(1, -LabelOffset - 8, 1, 0),
-				Font = M.Font,
-				TextSize = 16,
-				Text = Name,
-				TextColor3 = Theme.Text,
-				TextTransparency = 0.5,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			})
-			self:AddThemeObject(TabLabel, {TextColor3 = "Text"})
-
-			TabPage = New("Frame", {
-				Parent = PageContainer,
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				Visible = false,
-				ZIndex = 2,
-			})
-
-			local function MakeColumn(Anchor, Position)
-				local Column = New("ScrollingFrame", {
-					Parent = TabPage,
-					AnchorPoint = Anchor,
-					Position = Position,
-					BackgroundTransparency = 1,
-					BorderSizePixel = 0,
-					Size = UDim2.new(0.5, -3, 1, 0),
-					CanvasSize = UDim2.new(0, 0, 0, 0),
-					AutomaticCanvasSize = Enum.AutomaticSize.Y,
-					ScrollBarThickness = 2,
-					ScrollBarImageColor3 = Theme.Accent,
-					ScrollBarImageTransparency = 0.5,
-					ScrollingDirection = Enum.ScrollingDirection.Y,
-					ZIndex = 2,
-				}, {
-					New("UIPadding", {PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2)}),
-					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 6)}),
-				})
-				self:AddThemeObject(Column, {ScrollBarImageColor3 = "Accent"})
-				return Column
-			end
-
-			TabLeft = MakeColumn(Vector2.new(0, 0), UDim2.fromOffset(0, 0))
-			TabRight = MakeColumn(Vector2.new(1, 0), UDim2.fromScale(1, 0))
-		else
-			TabButton = New("TextButton", {
-				Parent = Sidebar,
-				BackgroundColor3 = Theme.Inline,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-				Size = UDim2.new(1, 0, 0, IsMobile and 32 or 28),
-				LayoutOrder = Order,
-				Text = "",
-				AutoButtonColor = false,
-				ZIndex = 2,
-			}, {New("UICorner", {CornerRadius = UDim.new(0, 7)})})
-			if Hidden then
-				TabButton.Parent = nil
-			end
-
-			Indicator = New("Frame", {
-				Parent = TabButton,
-				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 2, 0.5, 0),
-				Size = UDim2.fromOffset(3, 14),
-				BackgroundColor3 = Theme.Accent,
-				BackgroundTransparency = 1,
-				BorderSizePixel = 0,
-			}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
-
-			local TextOffset = 12
-			if Icon and type(Icon) == "string" then
-				TabIcon = CreateIcon(TabButton, Icon, 14, Theme.TextDark)
-				if TabIcon then
-					TabIcon.AnchorPoint = Vector2.new(0, 0.5)
-					TabIcon.Position = UDim2.new(0, 10, 0.5, 0)
-					TextOffset = 30
-				end
-			end
-
-			TabLabel = New("TextLabel", {
-				Parent = TabButton,
-				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(TextOffset, 0),
-				Size = UDim2.new(1, -TextOffset - 2, 1, 0),
-				Font = M.Font,
-				TextSize = M.FontSize,
-				Text = Name,
-				TextColor3 = Theme.TextDark,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextTruncate = Enum.TextTruncate.AtEnd,
-			})
-			self:AddThemeObject(TabLabel, {TextColor3 = "TextDark"})
-
-			TabPage = New("Frame", {
-				Parent = PageContainer,
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				Visible = false,
-				ZIndex = 2,
-			})
-
-			local function MakeColumn(Anchor, Position)
-				local Column = New("ScrollingFrame", {
-					Parent = TabPage,
-					AnchorPoint = Anchor,
-					Position = Position,
-					BackgroundTransparency = 1,
-					BorderSizePixel = 0,
-					Size = UDim2.new(0.48, 0, 1, 0),
-					CanvasSize = UDim2.new(0, 0, 0, 0),
-					AutomaticCanvasSize = Enum.AutomaticSize.Y,
-					ScrollBarThickness = IsMobile and 4 or 3,
-					ScrollBarImageColor3 = Theme.Accent,
-					ScrollBarImageTransparency = 0.5,
-					ScrollingDirection = Enum.ScrollingDirection.Y,
-					ZIndex = 2,
-				}, {
-					New("UIPadding", {PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2)}),
-					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 15)}),
-				})
-				self:AddThemeObject(Column, {ScrollBarImageColor3 = "Accent"})
-				return Column
-			end
-
-			TabLeft = MakeColumn(Vector2.new(0, 0), UDim2.fromOffset(0, 0))
-			TabRight = MakeColumn(Vector2.new(1, 0), UDim2.fromScale(1, 0))
+		TabButton = New("TextButton", {
+			Parent = Sidebar,
+			BackgroundColor3 = Theme.Inline,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, IsMobile and 32 or 28),
+			LayoutOrder = Order,
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 2,
+		}, {New("UICorner", {CornerRadius = UDim.new(0, 7)})})
+		if Hidden then
+			TabButton.Parent = nil
 		end
+
+		Indicator = New("Frame", {
+			Parent = TabButton,
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.new(0, 2, 0.5, 0),
+			Size = UDim2.fromOffset(3, 14),
+			BackgroundColor3 = Theme.Accent,
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+		}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
+
+		local TextOffset = 12
+		if Icon and type(Icon) == "string" then
+			TabIcon = CreateIcon(TabButton, Icon, 14, Theme.TextDark)
+			if TabIcon then
+				TabIcon.AnchorPoint = Vector2.new(0, 0.5)
+				TabIcon.Position = UDim2.new(0, 10, 0.5, 0)
+				TextOffset = 30
+			end
+		end
+
+		TabLabel = New("TextLabel", {
+			Parent = TabButton,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(TextOffset, 0),
+			Size = UDim2.new(1, -TextOffset - 2, 1, 0),
+			Font = M.Font,
+			TextSize = M.FontSize,
+			Text = Name,
+			TextColor3 = Theme.TextDark,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		self:AddThemeObject(TabLabel, {TextColor3 = "TextDark"})
+
+		TabPage = New("Frame", {
+			Parent = PageContainer,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Visible = false,
+			ZIndex = 2,
+		})
+
+		local function MakeColumn(Anchor, Position)
+			local Column = New("ScrollingFrame", {
+				Parent = TabPage,
+				AnchorPoint = Anchor,
+				Position = Position,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Size = UDim2.new(0.48, 0, 1, 0),
+				CanvasSize = UDim2.new(0, 0, 0, 0),
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				ScrollBarThickness = IsMobile and 4 or 3,
+				ScrollBarImageColor3 = Theme.Accent,
+				ScrollBarImageTransparency = 0.5,
+				ScrollingDirection = Enum.ScrollingDirection.Y,
+				ZIndex = 2,
+			}, {
+				New("UIPadding", {PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2)}),
+				New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 15)}),
+			})
+			self:AddThemeObject(Column, {ScrollBarImageColor3 = "Accent"})
+			return Column
+		end
+
+		TabLeft = MakeColumn(Vector2.new(0, 0), UDim2.fromOffset(0, 0))
+		TabRight = MakeColumn(Vector2.new(1, 0), UDim2.fromScale(1, 0))
 
 		local Tab = {
 			Page = TabPage,
@@ -3184,86 +2920,50 @@ function Library:CreateWindow(Options)
 			end
 			if ActiveTab then
 				ActiveTab.Page.Visible = false
-				if IsObsidian then
-					Tween(ActiveTab.Button, 0.18, {BackgroundTransparency = 1})
-					Tween(ActiveTab.Button:FindFirstChildWhichIsA("TextLabel"), 0.18, {TextTransparency = 0.5})
-					local OldIcon = ActiveTab.Button:FindFirstChildWhichIsA("ImageLabel")
-					if OldIcon then
-						Tween(OldIcon, 0.18, {ImageTransparency = 0.5})
-					end
-				else
-					Tween(ActiveTab.Button, 0.18, {BackgroundTransparency = 1})
-					Tween(ActiveTab.Button:FindFirstChildWhichIsA("TextLabel"), 0.18, {TextColor3 = Theme.TextDark})
-					local OldIndicator = ActiveTab.Button:FindFirstChild("Frame")
-					if OldIndicator then
-						Tween(OldIndicator, 0.18, {BackgroundTransparency = 1})
-					end
-					local OldIcon = ActiveTab.Button:FindFirstChildWhichIsA("ImageLabel")
-					if OldIcon then
-						Tween(OldIcon, 0.18, {ImageColor3 = Theme.TextDark})
-					end
+				Tween(ActiveTab.Button, 0.18, {BackgroundTransparency = 1})
+				Tween(ActiveTab.Button:FindFirstChildWhichIsA("TextLabel"), 0.18, {TextColor3 = Theme.TextDark})
+				local OldIndicator = ActiveTab.Button:FindFirstChild("Frame")
+				if OldIndicator then
+					Tween(OldIndicator, 0.18, {BackgroundTransparency = 1})
+				end
+				local OldIcon = ActiveTab.Button:FindFirstChildWhichIsA("ImageLabel")
+				if OldIcon then
+					Tween(OldIcon, 0.18, {ImageColor3 = Theme.TextDark})
 				end
 			end
 			ActiveTab = Tab
 			TabPage.Visible = true
-			if not IsObsidian and TabPage:IsA("ScrollingFrame") then
+			if TabPage:IsA("ScrollingFrame") then
 				TabPage.CanvasPosition = Vector2.new(0, 0)
 			end
-			if IsObsidian then
-				Tween(TabButton, 0.18, {BackgroundTransparency = 0.35})
-				Tween(TabLabel, 0.18, {TextTransparency = 0})
-				if TabIcon then
-					Tween(TabIcon, 0.18, {ImageTransparency = 0, ImageColor3 = Theme.Accent})
-				end
-			else
-				Tween(TabButton, 0.18, {BackgroundTransparency = 0.3})
-				Tween(TabLabel, 0.18, {TextColor3 = Theme.Accent})
-				if Indicator then
-					Tween(Indicator, 0.18, {BackgroundTransparency = 0})
-				end
-				if TabIcon then
-					Tween(TabIcon, 0.18, {ImageColor3 = Theme.Accent})
-				end
+			Tween(TabButton, 0.18, {BackgroundTransparency = 0.3})
+			Tween(TabLabel, 0.18, {TextColor3 = Theme.Accent})
+			if Indicator then
+				Tween(Indicator, 0.18, {BackgroundTransparency = 0})
+			end
+			if TabIcon then
+				Tween(TabIcon, 0.18, {ImageColor3 = Theme.Accent})
 			end
 		end
 
 		TabButton.MouseButton1Click:Connect(Activate)
 
-		if IsObsidian then
-			TabButton.MouseEnter:Connect(function()
-				if ActiveTab ~= Tab then
-					Tween(TabLabel, 0.15, {TextTransparency = 0.25})
-					if TabIcon then
-						Tween(TabIcon, 0.15, {ImageTransparency = 0.25})
-					end
+		TabButton.MouseEnter:Connect(function()
+			if ActiveTab ~= Tab then
+				Tween(TabLabel, 0.15, {TextColor3 = Theme.Text})
+				if TabIcon then
+					Tween(TabIcon, 0.15, {ImageColor3 = Theme.Text})
 				end
-			end)
-			TabButton.MouseLeave:Connect(function()
-				if ActiveTab ~= Tab then
-					Tween(TabLabel, 0.15, {TextTransparency = 0.5})
-					if TabIcon then
-						Tween(TabIcon, 0.15, {ImageTransparency = 0.5})
-					end
+			end
+		end)
+		TabButton.MouseLeave:Connect(function()
+			if ActiveTab ~= Tab then
+				Tween(TabLabel, 0.15, {TextColor3 = Theme.TextDark})
+				if TabIcon then
+					Tween(TabIcon, 0.15, {ImageColor3 = Theme.TextDark})
 				end
-			end)
-		else
-			TabButton.MouseEnter:Connect(function()
-				if ActiveTab ~= Tab then
-					Tween(TabLabel, 0.15, {TextColor3 = Theme.Text})
-					if TabIcon then
-						Tween(TabIcon, 0.15, {ImageColor3 = Theme.Text})
-					end
-				end
-			end)
-			TabButton.MouseLeave:Connect(function()
-				if ActiveTab ~= Tab then
-					Tween(TabLabel, 0.15, {TextColor3 = Theme.TextDark})
-					if TabIcon then
-						Tween(TabIcon, 0.15, {ImageColor3 = Theme.TextDark})
-					end
-				end
-			end)
-		end
+			end
+		end)
 
 		function Tab:CreateGroup(GroupName, GroupOptions)
 			local Side = 1
@@ -3289,151 +2989,121 @@ function Library:CreateWindow(Options)
 			local GroupArrow
 			local Container
 
-			if IsObsidian then
-				local ParentColumn = Side == 2 and Tab.Right or Tab.Left
-
-				GroupFrame = New("Frame", {
-					Parent = ParentColumn,
-					BackgroundColor3 = Theme.Background,
-					BackgroundTransparency = 0.6,
-					BorderSizePixel = 0,
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					LayoutOrder = GroupLayoutOrder,
-					ClipsDescendants = false,
-					ZIndex = 3,
-				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, 4)}),
-					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
-					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 0)}),
-				})
-				self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background"})
-				local GroupStroke = GroupFrame:FindFirstChildWhichIsA("UIStroke")
-				if GroupStroke then
-					GroupStroke.Transparency = 0.4
-				end
-				self:AddThemeObject(GroupStroke, {Color = "Outline"})
-
-				local Header = New("Frame", {
-					Parent = GroupFrame,
-					BackgroundTransparency = 1,
-					Size = UDim2.new(1, 0, 0, 32),
-					LayoutOrder = 1,
-					ZIndex = 4,
-				})
-
-				GroupTitle = New("TextLabel", {
-					Parent = Header,
-					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(10, 0),
-					Size = UDim2.new(1, -40, 1, 0),
-					Font = M.Font,
-					TextSize = 15,
-					Text = tostring(GroupName),
-					TextColor3 = Theme.Text,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					TextTruncate = Enum.TextTruncate.AtEnd,
-					ZIndex = 4,
-				})
-				self:AddThemeObject(GroupTitle, {TextColor3 = "Text"})
-
-				GroupArrow = New("TextButton", {
-					Parent = Header,
-					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -8, 0.5, 0),
-					Size = UDim2.fromOffset(20, 20),
-					BackgroundTransparency = 1,
-					Font = M.Font,
-					TextSize = 12,
-					Text = "v",
-					TextColor3 = Theme.TextDark,
-					TextTransparency = 0.3,
-					ZIndex = 4,
-				})
-				self:AddThemeObject(GroupArrow, {TextColor3 = "TextDark"})
-				local ArrowIcon = CreateIcon(GroupArrow, "chevron-down", 14, Theme.TextDark)
-				if ArrowIcon then
-					GroupArrow.Text = ""
-					ArrowIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-					ArrowIcon.Position = UDim2.fromScale(0.5, 0.5)
-				end
-
-				New("Frame", {
-					Parent = GroupFrame,
-					Size = UDim2.new(1, 0, 0, 1),
-					BackgroundColor3 = Theme.Outline,
-					BorderSizePixel = 0,
-					LayoutOrder = 2,
-					ZIndex = 4,
-				})
-
-				Container = New("Frame", {
-					Parent = GroupFrame,
-					BackgroundTransparency = 1,
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					LayoutOrder = 3,
-					ZIndex = 4,
-				}, {
-					New("UIPadding", {PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 7), PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7)}),
-					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8)}),
-				})
-			else
-				local ParentColumn = Side == 2 and Tab.Right or Tab.Left
-				GroupFrame = New("Frame", {
-					Parent = ParentColumn,
-					BackgroundColor3 = Theme.Background,
-					BackgroundTransparency = 0.6,
-					BorderSizePixel = 0,
-					Size = UDim2.new(1, 0, 0, 0),
-					AutomaticSize = Enum.AutomaticSize.Y,
-					LayoutOrder = GroupLayoutOrder,
-					ZIndex = 3,
-				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
-					New("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}),
-					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, IsMobile and 8 or 6)}),
-				})
-				self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
-				local GroupStroke = GroupFrame:FindFirstChildWhichIsA("UIStroke")
-				if GroupStroke then
-					GroupStroke.Transparency = 0.4
-				end
-				self:AddThemeObject(GroupStroke, {Color = "Outline"})
-
-				GroupTitle = New("TextLabel", {
-					Parent = GroupFrame,
-					BackgroundTransparency = 1,
-					BorderSizePixel = 0,
-					Size = UDim2.new(1, 0, 0, 22),
-					Font = M.FontBold,
-					TextSize = IsMobile and 15 or 14,
-					Text = tostring(GroupName),
-					TextColor3 = Theme.TextDark,
-					TextTransparency = 0.2,
-					TextXAlignment = Enum.TextXAlignment.Left,
-					ZIndex = 4,
-				})
-				self:AddThemeObject(GroupTitle, {TextColor3 = "TextDark"})
-
-				Container = GroupFrame
+			local ParentColumn = Side == 2 and Tab.Right or Tab.Left
+			GroupFrame = New("Frame", {
+				Parent = ParentColumn,
+				BackgroundColor3 = Theme.Background,
+				BackgroundTransparency = 0.6,
+				BorderSizePixel = 0,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				LayoutOrder = GroupLayoutOrder,
+				ZIndex = 3,
+			}, {
+				New("UICorner", {CornerRadius = UDim.new(0, 8)}),
+				New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+				New("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}),
+				New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, IsMobile and 8 or 6)}),
+			})
+			self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
+			local GroupStroke = GroupFrame:FindFirstChildWhichIsA("UIStroke")
+			if GroupStroke then
+				GroupStroke.Transparency = 0.4
 			end
+			self:AddThemeObject(GroupStroke, {Color = "Outline"})
+
+			local Header = New("Frame", {
+				Parent = GroupFrame,
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 24),
+				LayoutOrder = 1,
+				ZIndex = 4,
+			})
+
+			GroupTitle = New("TextLabel", {
+				Parent = Header,
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Position = UDim2.fromOffset(2, 0),
+				Size = UDim2.new(1, -30, 1, 0),
+				Font = M.FontBold,
+				TextSize = IsMobile and 15 or 14,
+				Text = tostring(GroupName),
+				TextColor3 = Theme.TextDark,
+				TextTransparency = 0.2,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 4,
+			})
+			self:AddThemeObject(GroupTitle, {TextColor3 = "TextDark"})
+
+			GroupArrow = New("TextButton", {
+				Parent = Header,
+				Name = "GroupArrow",
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -2, 0.5, 0),
+				Size = UDim2.fromOffset(20, 20),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				Text = "",
+				AutoButtonColor = false,
+				ZIndex = 4,
+			})
+			local ArrowIcon = CreateIcon(GroupArrow, "chevron-down", 14, Theme.TextDark)
+			if ArrowIcon then
+				ArrowIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+				ArrowIcon.Position = UDim2.fromScale(0.5, 0.5)
+			end
+			self:AddThemeObject(GroupArrow, {TextColor3 = "TextDark"})
+
+			New("Frame", {
+				Parent = GroupFrame,
+				Size = UDim2.new(1, 0, 0, 1),
+				BackgroundColor3 = Theme.Outline,
+				BackgroundTransparency = 0.7,
+				BorderSizePixel = 0,
+				LayoutOrder = 2,
+				ZIndex = 4,
+			})
+
+			Container = New("Frame", {
+				Parent = GroupFrame,
+				Name = "GroupContainer",
+				BackgroundTransparency = 1,
+				Visible = true,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				LayoutOrder = 3,
+				ZIndex = 4,
+			}, {
+				New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2), PaddingRight = UDim.new(0, 2)}),
+				New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, IsMobile and 8 or 6)}),
+			})
 
 			local Group = {Frame = GroupFrame, Container = Container, Title = GroupTitle}
 			setmetatable(Group, {__index = Library})
 
-			local function CreateRow(Height)
-				if IsObsidian then
-					return New("Frame", {
-						Parent = Container,
-						BackgroundTransparency = 1,
-						BorderSizePixel = 0,
-						Size = UDim2.new(1, 0, 0, Height or M.RowHeight),
-						LayoutOrder = NextOrder(),
-						ZIndex = 4,
-					})
+			if GroupArrow and Container then
+				local Collapsed = false
+				GroupArrow.MouseButton1Click:Connect(function()
+					Collapsed = not Collapsed
+					Container.Visible = not Collapsed
+					local Icon = GroupArrow:FindFirstChildWhichIsA("ImageLabel")
+					if Icon then
+						Tween(Icon, 0.18, {Rotation = Collapsed and -90 or 0})
+					end
+				end)
+				Group.SetCollapsed = function(self, State)
+					Collapsed = State == true
+					Container.Visible = not Collapsed
+					local Icon = GroupArrow:FindFirstChildWhichIsA("ImageLabel")
+					if Icon then
+						Icon.Rotation = Collapsed and -90 or 0
+					end
 				end
+			end
+
+			local function CreateRow(Height)
 				local Root = New("Frame", {
 					Parent = Container,
 					BackgroundColor3 = Theme.ElementBackground,
@@ -3462,13 +3132,13 @@ function Library:CreateWindow(Options)
 				local Label = New("TextLabel", {
 					Parent = Parent,
 					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(IsObsidian and 0 or 8, 0),
+					Position = UDim2.fromOffset(8, 0),
 					Size = UDim2.new(1, Width or -64, 1, 0),
 					Font = M.Font,
-					TextSize = IsObsidian and 14 or M.FontSize,
+					TextSize = M.FontSize,
 					Text = Text,
 					TextColor3 = Theme.Text,
-					TextTransparency = IsObsidian and 0.4 or 0,
+					TextTransparency = 0,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 5,
@@ -3484,18 +3154,18 @@ function Library:CreateWindow(Options)
 				local Callback = Info.Callback or function() end
 				local Value = Info.Default and true or false
 
-				local Root = CreateRow(IsObsidian and 18 or M.RowHeight)
-				CreateLabel(Root, Text, IsObsidian and -40 or -64)
+				local Root = CreateRow(M.RowHeight)
+				CreateLabel(Root, Text, -64)
 
-				local HolderW = IsObsidian and M.ToggleW or M.ToggleW
-				local HolderH = IsObsidian and M.ToggleH or M.ToggleH
-				local KnobSize = IsObsidian and M.ToggleKnob or M.ToggleKnob
-				local Inset = IsObsidian and 2 or 3
+				local HolderW = M.ToggleW
+				local HolderH = M.ToggleH
+				local KnobSize = M.ToggleKnob
+				local Inset = 3
 
 				local Holder = New("TextButton", {
 					Parent = Root,
 					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
+					Position = UDim2.new(1, -6, 0.5, 0),
 					Size = UDim2.fromOffset(HolderW, HolderH),
 					BackgroundColor3 = Value and Theme.Accent or Theme.Outline,
 					BorderSizePixel = 0,
@@ -3507,7 +3177,7 @@ function Library:CreateWindow(Options)
 					Parent = Holder,
 					Color = Value and Theme.Accent or Theme.ElementStroke,
 					Thickness = 1,
-					Transparency = IsObsidian and 0 or 0.3,
+					Transparency = 0.3,
 				})
 				local Knob = New("Frame", {
 					Parent = Holder,
@@ -3568,27 +3238,24 @@ function Library:CreateWindow(Options)
 					BackgroundColor3 = Theme.Inline,
 					BackgroundTransparency = 0.55,
 					BorderSizePixel = 0,
-					Size = UDim2.new(1, 0, 0, IsObsidian and M.ButtonHeight or M.RowHeight),
+					Size = UDim2.new(1, 0, 0, M.RowHeight),
 					LayoutOrder = NextOrder(),
 					Text = "",
 					AutoButtonColor = false,
 					ZIndex = 4,
-				}, {New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 4 or 6)})})
+				}, {New("UICorner", {CornerRadius = UDim.new(0, 6)})})
 				self:AddThemeObject(Root, {BackgroundColor3 = "Inline"})
 
-				if IsObsidian then
-					New("UIStroke", {Parent = Root, Color = Theme.Outline, Thickness = 1, Transparency = 0})
-				end
 
 				local Label = New("TextLabel", {
 					Parent = Root,
 					BackgroundTransparency = 1,
 					Size = UDim2.fromScale(1, 1),
-					Font = IsObsidian and M.Font or M.FontBold,
-					TextSize = IsObsidian and 14 or M.FontSize,
+					Font = M.FontBold,
+					TextSize = M.FontSize,
 					Text = Text,
 					TextColor3 = Theme.Text,
-					TextTransparency = IsObsidian and 0.4 or 0,
+					TextTransparency = 0,
 					ZIndex = 5,
 				})
 				self:AddThemeObject(Label, {TextColor3 = "Text"})
@@ -3596,22 +3263,12 @@ function Library:CreateWindow(Options)
 				local ScaleObj = New("UIScale", {Parent = Root, Scale = 1})
 
 				Root.MouseEnter:Connect(function()
-					if IsObsidian then
-						Tween(Root, 0.15, {BackgroundColor3 = Library.Theme.ElementBackground})
-						Tween(Label, 0.15, {TextColor3 = Library.Theme.Text, TextTransparency = 0})
-					else
-						Tween(Root, 0.15, {BackgroundColor3 = Library.Theme.Accent})
-						Tween(Label, 0.15, {TextColor3 = Color3.fromRGB(255, 255, 255)})
-					end
+					Tween(Root, 0.15, {BackgroundColor3 = Library.Theme.Accent})
+					Tween(Label, 0.15, {TextColor3 = Color3.fromRGB(255, 255, 255)})
 				end)
 				Root.MouseLeave:Connect(function()
-					if IsObsidian then
-						Tween(Root, 0.15, {BackgroundColor3 = Library.Theme.Inline})
-						Tween(Label, 0.15, {TextColor3 = Library.Theme.Text, TextTransparency = 0.4})
-					else
-						Tween(Root, 0.15, {BackgroundColor3 = Library.Theme.Inline})
-						Tween(Label, 0.15, {TextColor3 = Library.Theme.Text})
-					end
+					Tween(Root, 0.15, {BackgroundColor3 = Library.Theme.Inline})
+					Tween(Label, 0.15, {TextColor3 = Library.Theme.Text})
 				end)
 
 				local LastClick = 0
@@ -3853,7 +3510,7 @@ function Library:CreateWindow(Options)
 					Value = Info.Default
 				end
 
-				local DropdownRowHeight = IsObsidian and 21 or M.RowHeight
+				local DropdownRowHeight = M.RowHeight
 
 				local Root = New("Frame", {
 					Parent = Container,
@@ -3869,21 +3526,21 @@ function Library:CreateWindow(Options)
 				Row.Parent = Root
 				Row.ZIndex = 5
 
-				local BoxW = IsObsidian and 110 or (IsMobile and 128 or 168)
+				local BoxW = IsMobile and 128 or 168
 				CreateLabel(Row, Text, -(BoxW + 22))
 
 				local Box = New("TextButton", {
 					Parent = Row,
 					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
-					Size = UDim2.fromOffset(BoxW, IsObsidian and 19 or M.RowHeight - 8),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(BoxW, M.RowHeight - 8),
 					BackgroundColor3 = Theme.Inline,
 					BorderSizePixel = 0,
 					Text = "",
 					AutoButtonColor = false,
 					ZIndex = 5,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 6)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
 					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
 				})
 				self:AddThemeObject(Box, {BackgroundColor3 = "Inline"})
@@ -3891,13 +3548,13 @@ function Library:CreateWindow(Options)
 				local SelectedLabel = New("TextLabel", {
 					Parent = Box,
 					BackgroundTransparency = 1,
-					Position = UDim2.fromOffset(IsObsidian and 5 or 8, 0),
+					Position = UDim2.fromOffset(8, 0),
 					Size = UDim2.new(1, -26, 1, 0),
 					Font = M.Font,
-					TextSize = IsObsidian and 13 or M.SmallFont + 1,
+					TextSize = M.SmallFont + 1,
 					Text = "",
 					TextColor3 = Theme.Text,
-					TextTransparency = IsObsidian and 0.4 or 0,
+					TextTransparency = 0,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 6,
@@ -3919,7 +3576,7 @@ function Library:CreateWindow(Options)
 				Arrow.Rotation = 90
 				self:AddThemeObject(Arrow, {TextColor3 = "TextDark"})
 
-				local ItemHeight = IsObsidian and 20 or M.ItemHeight
+				local ItemHeight = M.ItemHeight
 				local PopupHeight = 10
 				local Popup = New("Frame", {
 					Parent = Root,
@@ -3931,7 +3588,7 @@ function Library:CreateWindow(Options)
 					Visible = false,
 					ZIndex = 10,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 8)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
 					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
 				})
@@ -4059,7 +3716,7 @@ function Library:CreateWindow(Options)
 							Position = UDim2.fromOffset(22, 0),
 							Size = UDim2.new(1, -26, 1, 0),
 							Font = M.Font,
-							TextSize = IsObsidian and 13 or (IsMobile and 13 or 12),
+							TextSize = IsMobile and 13 or 12,
 							Text = tostring(Option),
 							TextColor3 = Theme.Text,
 							TextXAlignment = Enum.TextXAlignment.Left,
@@ -4220,23 +3877,23 @@ function Library:CreateWindow(Options)
 					ZIndex = 4,
 				})
 
-				local Row = CreateRow(IsObsidian and 21 or M.RowHeight)
+				local Row = CreateRow(M.RowHeight)
 				Row.Parent = Root
 				Row.ZIndex = 5
-				CreateLabel(Row, Text, -(IsObsidian and 156 or 190))
+				CreateLabel(Row, Text, -(190))
 
 				local Box = New("TextButton", {
 					Parent = Row,
 					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
-					Size = UDim2.fromOffset(IsObsidian and 150 or 184, IsObsidian and 19 or M.RowHeight - 8),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(184, M.RowHeight - 8),
 					BackgroundColor3 = Theme.Inline,
 					BorderSizePixel = 0,
 					Text = "",
 					AutoButtonColor = false,
 					ZIndex = 5,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 6)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
 					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
 				})
 				local SelectedLabel = New("TextLabel", {
@@ -4245,7 +3902,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.fromOffset(8, 0),
 					Size = UDim2.new(1, -28, 1, 0),
 					Font = M.Font,
-					TextSize = IsObsidian and 12 or M.SmallFont,
+					TextSize = M.SmallFont,
 					Text = "",
 					TextColor3 = Theme.Text,
 					TextXAlignment = Enum.TextXAlignment.Left,
@@ -4277,7 +3934,7 @@ function Library:CreateWindow(Options)
 					Visible = false,
 					ZIndex = 10,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 8)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
 					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
 				})
@@ -4510,10 +4167,10 @@ function Library:CreateWindow(Options)
 				local Hue, Sat, Val = Color3.toHSV(Value)
 				local Open = false
 
-				local SVSize = IsObsidian and 100 or (IsMobile and 132 or 112)
-				local InputH = IsObsidian and 20 or (IsMobile and 30 or 26)
+				local SVSize = IsMobile and 132 or 112
+				local InputH = IsMobile and 30 or 26
 				local PickerHeight = 8 + SVSize + 8 + InputH + 8
-				local BaseRowHeight = IsObsidian and 21 or M.RowHeight
+				local BaseRowHeight = M.RowHeight
 
 				local Root = New("Frame", {
 					Parent = Container,
@@ -4528,20 +4185,20 @@ function Library:CreateWindow(Options)
 				local Row = CreateRow(BaseRowHeight)
 				Row.Parent = Root
 				Row.ZIndex = 5
-				CreateLabel(Row, Text, -(IsObsidian and 60 or 60))
+				CreateLabel(Row, Text, -(60))
 
 				local Swatch = New("TextButton", {
 					Parent = Row,
 					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
-					Size = UDim2.fromOffset(IsObsidian and 40 or (IsMobile and 48 or 44), IsObsidian and 17 or M.RowHeight - 8),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(IsMobile and 48 or 44, M.RowHeight - 8),
 					BackgroundColor3 = Value,
 					BorderSizePixel = 0,
 					Text = "",
 					AutoButtonColor = false,
 					ZIndex = 5,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 6)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
 					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.4}),
 				})
 
@@ -4555,7 +4212,7 @@ function Library:CreateWindow(Options)
 					Visible = false,
 					ZIndex = 10,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 8)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
 					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}),
 					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8)}),
@@ -4577,7 +4234,7 @@ function Library:CreateWindow(Options)
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, -26, 1, 0),
 					ZIndex = 11,
-				}, {New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 6)})})
+				}, {New("UICorner", {CornerRadius = UDim.new(0, 6)})})
 
 				New("Frame", {
 					Parent = SV,
@@ -4879,29 +4536,29 @@ function Library:CreateWindow(Options)
 				local Placeholder = Info.Placeholder or "..."
 				local Callback = Info.Callback or function() end
 
-				local BoxWidth = IsObsidian and 120 or (IsMobile and 140 or 160)
-				local Root = CreateRow(IsObsidian and 21 or M.RowHeight)
+				local BoxWidth = IsMobile and 140 or 160
+				local Root = CreateRow(M.RowHeight)
 				CreateLabel(Root, Text, -(BoxWidth + 12))
 
 				local Box = New("TextBox", {
 					Parent = Root,
 					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, IsObsidian and 0 or -6, 0.5, 0),
-					Size = UDim2.fromOffset(BoxWidth, IsObsidian and 17 or M.RowHeight - 8),
+					Position = UDim2.new(1, -6, 0.5, 0),
+					Size = UDim2.fromOffset(BoxWidth, M.RowHeight - 8),
 					BackgroundColor3 = Theme.Inline,
 					BorderSizePixel = 0,
 					Font = M.Font,
-					TextSize = IsObsidian and 13 or M.SmallFont + 1,
+					TextSize = M.SmallFont + 1,
 					Text = Default,
 					TextColor3 = Theme.Text,
-					TextTransparency = IsObsidian and 0.2 or 0,
+					TextTransparency = 0,
 					PlaceholderText = Placeholder,
 					PlaceholderColor3 = Theme.TextDark,
 					ClearTextOnFocus = false,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					ZIndex = 5,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 3 or 5)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
 					New("UIPadding", {PaddingLeft = UDim.new(0, 6)}),
 				})
 				self:AddThemeObject(Box, {BackgroundColor3 = "Inline", TextColor3 = "Text"})
@@ -4993,7 +4650,7 @@ function Library:CreateWindow(Options)
 					BackgroundTransparency = 0.35,
 					BorderSizePixel = 0,
 					Font = M.Font,
-					TextSize = IsObsidian and 13 or M.SmallFont + 1,
+					TextSize = M.SmallFont + 1,
 					Text = Value,
 					TextColor3 = Theme.Text,
 					AutoButtonColor = false,
@@ -5014,7 +4671,7 @@ function Library:CreateWindow(Options)
 					BackgroundTransparency = 0.5,
 					BorderSizePixel = 0,
 					Font = M.Font,
-					TextSize = IsObsidian and 12 or M.SmallFont,
+					TextSize = M.SmallFont,
 					Text = Mode,
 					TextColor3 = Theme.TextDark,
 					AutoButtonColor = false,
@@ -5026,6 +4683,7 @@ function Library:CreateWindow(Options)
 				self:AddThemeObject(ModeButton, {BackgroundColor3 = "Inline", TextColor3 = "TextDark"})
 				self:AddThemeObject(ModeButton:FindFirstChildWhichIsA("UIStroke"), {Color = "ElementStroke"})
 
+				local KeybindsToggle
 				local BindObj = {
 					Type = "KeyPicker",
 					Text = Text,
@@ -5159,7 +4817,7 @@ function Library:CreateWindow(Options)
 				Library._KeybindPickers = Library._KeybindPickers or {}
 				table.insert(Library._KeybindPickers, Keybind)
 
-				local KeybindsToggle = {}
+				KeybindsToggle = {}
 				do
 					local Menu = Library.KeybindMenu
 					if not Menu or not Menu.Container or not Menu.Container.Parent then
@@ -5225,7 +4883,7 @@ function Library:CreateWindow(Options)
 							BackgroundTransparency = 1,
 							Size = UDim2.new(1, 0, 1, 0),
 							Font = M.Font,
-							TextSize = IsObsidian and 13 or M.SmallFont + 1,
+							TextSize = M.SmallFont + 1,
 							Text = "",
 							TextColor3 = Theme.TextDark,
 							TextXAlignment = Enum.TextXAlignment.Left,
@@ -5298,14 +4956,14 @@ function Library:CreateWindow(Options)
 				local Label = New("TextLabel", {
 					Parent = Container,
 					BackgroundTransparency = 1,
-					Size = UDim2.new(1, 0, 0, IsObsidian and 15 or 18),
+					Size = UDim2.new(1, 0, 0, 18),
 					AutomaticSize = Enum.AutomaticSize.Y,
 					LayoutOrder = NextOrder(),
 					Font = M.Font,
-					TextSize = IsObsidian and 14 or M.FontSize,
+					TextSize = M.FontSize,
 					Text = tostring(Text),
 					TextColor3 = Theme.Text,
-					TextTransparency = IsObsidian and 0.4 or 0,
+					TextTransparency = 0,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextWrapped = true,
 					ZIndex = 4,
@@ -5325,7 +4983,7 @@ function Library:CreateWindow(Options)
 				local Root = New("Frame", {
 					Parent = Container,
 					BackgroundTransparency = 1,
-					Size = UDim2.new(1, 0, 0, IsObsidian and 3 or 6),
+					Size = UDim2.new(1, 0, 0, 6),
 					LayoutOrder = NextOrder(),
 					ZIndex = 4,
 				})
@@ -5388,7 +5046,7 @@ function Library:CreateWindow(Options)
 			end
 
 			local function StyleElementBox(Box, Transparency)
-				New("UICorner", {Parent = Box, CornerRadius = UDim.new(0, IsObsidian and 4 or 6)})
+				New("UICorner", {Parent = Box, CornerRadius = UDim.new(0, 6)})
 				New("UIStroke", {
 					Parent = Box,
 					Color = Library.Theme.Outline,
@@ -5559,7 +5217,7 @@ function Library:CreateWindow(Options)
 					LayoutOrder = NextOrder(),
 					ZIndex = 4,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, Info.CornerRadius or (IsObsidian and 4 or 8))}),
+					New("UICorner", {CornerRadius = UDim.new(0, Info.CornerRadius or (8))}),
 					New("UIStroke", {
 						Color = ResolveColor(Info.StrokeColor, Library.Theme.Outline),
 						Thickness = Info.StrokeThickness or 1,
@@ -6180,7 +5838,7 @@ function Library:CreateWindow(Options)
 					LayoutOrder = NextOrder(),
 					ZIndex = 4,
 				}, {
-					New("UICorner", {CornerRadius = UDim.new(0, IsObsidian and 4 or 10)}),
+					New("UICorner", {CornerRadius = UDim.new(0, 10)}),
 					New("UIStroke", {
 						Color = ResolveColor(Info.StrokeColor, Library.Theme.Outline),
 						Thickness = 1,
@@ -6300,12 +5958,9 @@ function Library:CreateWindow(Options)
 
 		function Tab:AddCard(Info)
 			Info = Info or {}
-			local Height = tonumber(Info.Height) or (IsObsidian and 132 or 120)
+			local Height = tonumber(Info.Height) or (120)
 			local BarHeight = math.clamp(tonumber(Info.BarHeight) or 56, 28, Height)
 			local CardParent = Tab.Page
-			if IsObsidian then
-				CardParent = Info.Side == 2 and Tab.Right or Tab.Left
-			end
 
 			local CardHolder = New("TextButton", {
 				Parent = CardParent,

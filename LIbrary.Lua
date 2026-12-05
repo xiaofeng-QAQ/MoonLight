@@ -67,7 +67,8 @@ local Library = {
 	Open = true,
 	IsLocked = false,
 	ToggleKeybind = Enum.KeyCode.RightShift,
-	KeybindEnabled = false,
+	KeybindEnabled = true,
+	KeybindPanelOpen = false,
 	Flags = {},
 	ThemeObjects = {},
 	Signals = {ThemeChanged = Signal.new()},
@@ -705,8 +706,15 @@ function Library:CreateKeybindPanel(Parent)
 
 	function KeybindMenu:SetVisible(State)
 		State = State == true
-		Frame.Visible = State
+		Library.KeybindPanelOpen = State
+		KeybindMenu:RefreshVisibility()
 		return State
+	end
+
+	function KeybindMenu:RefreshVisibility()
+		local ShouldShow = Library.Open == true and Library.KeybindPanelOpen == true and Library.KeybindEnabled ~= false
+		Frame.Visible = ShouldShow
+		return ShouldShow
 	end
 
 	function KeybindMenu:IsVisible()
@@ -714,7 +722,7 @@ function Library:CreateKeybindPanel(Parent)
 	end
 
 	function KeybindMenu:Toggle()
-		return self:SetVisible(not Frame.Visible)
+		return self:SetVisible(not (Library.KeybindPanelOpen == true))
 	end
 
 	function KeybindMenu:SetCollapsed(Collapsed)
@@ -773,7 +781,7 @@ function Library:CreateKeybindPanel(Parent)
 	self.KeybindFrame = Frame
 	self.KeybindContainer = Container
 	self.KeybindMenu = KeybindMenu
-	Frame.Visible = Library.Open == true and self.KeybindEnabled ~= false
+	Frame.Visible = false
 	return KeybindMenu
 end
 
@@ -2327,17 +2335,15 @@ function Library:CreateWindow(Options)
 		Position = UDim2.new(0, 8, 0, TopbarHeight + 10),
 		Size = UDim2.new(0, SidebarWidth, 1, -(TopbarHeight + 18)),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, 10)}),
-		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 		New("UIPadding", {PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6)}),
 		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 4)}),
 	})
 	self:AddThemeObject(Sidebar, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
-	self:AddThemeObject(Sidebar:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
 	PageContainer = New("Frame", {
 		Parent = Main,
@@ -2785,7 +2791,7 @@ function Library:CreateWindow(Options)
 			MobileButton.Text = Library.Open and "Close" or "Open"
 		end
 		if Library.KeybindEnabled ~= false and Library.KeybindMenu then
-			Library.KeybindMenu:SetVisible(Library.Open)
+			Library.KeybindMenu:RefreshVisibility()
 		end
 		if Library.Open then
 			Library:SetBlur(true)
@@ -2936,7 +2942,7 @@ function Library:CreateWindow(Options)
 			if TabPage:IsA("ScrollingFrame") then
 				TabPage.CanvasPosition = Vector2.new(0, 0)
 			end
-			Tween(TabButton, 0.18, {BackgroundTransparency = 0.3})
+			Tween(TabButton, 0.18, {BackgroundTransparency = 0.88})
 			Tween(TabLabel, 0.18, {TextColor3 = Theme.Accent})
 			if Indicator then
 				Tween(Indicator, 0.18, {BackgroundTransparency = 0})
@@ -3001,16 +3007,10 @@ function Library:CreateWindow(Options)
 				ZIndex = 3,
 			}, {
 				New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-				New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 				New("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}),
 				New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, IsMobile and 8 or 6)}),
 			})
 			self:AddThemeObject(GroupFrame, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
-			local GroupStroke = GroupFrame:FindFirstChildWhichIsA("UIStroke")
-			if GroupStroke then
-				GroupStroke.Transparency = 0.4
-			end
-			self:AddThemeObject(GroupStroke, {Color = "Outline"})
 
 			local Header = New("Frame", {
 				Parent = GroupFrame,
@@ -3055,16 +3055,6 @@ function Library:CreateWindow(Options)
 				ArrowIcon.Position = UDim2.fromScale(0.5, 0.5)
 			end
 			self:AddThemeObject(GroupArrow, {TextColor3 = "TextDark"})
-
-			New("Frame", {
-				Parent = GroupFrame,
-				Size = UDim2.new(1, 0, 0, 1),
-				BackgroundColor3 = Theme.Outline,
-				BackgroundTransparency = 0.7,
-				BorderSizePixel = 0,
-				LayoutOrder = 2,
-				ZIndex = 4,
-			})
 
 			Container = New("Frame", {
 				Parent = GroupFrame,
@@ -4867,16 +4857,21 @@ function Library:CreateWindow(Options)
 						Library:AddThemeObject(Checkbox, {BackgroundColor3 = "Inline"})
 						Library:AddThemeObject(Checkbox:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
 
-						local CheckIcon = New("ImageLabel", {
+						local CheckIcon = New("TextLabel", {
 							Parent = Checkbox,
 							BackgroundTransparency = 1,
 							Size = UDim2.fromScale(1, 1),
-							ImageColor3 = Theme.Accent,
-							Image = "rbxassetid://6031090981",
+							Font = Enum.Font.GothamBold,
+							Text = "✓",
+							TextScaled = true,
+							TextColor3 = Theme.Accent,
+							TextTransparency = 0,
 							Visible = false,
 							ZIndex = 64,
+						}, {
+							New("UIPadding", {PaddingTop = UDim.new(0, 1), PaddingBottom = UDim.new(0, 1), PaddingLeft = UDim.new(0, 1), PaddingRight = UDim.new(0, 1)}),
 						})
-						Library:AddThemeObject(CheckIcon, {ImageColor3 = "Accent"})
+						Library:AddThemeObject(CheckIcon, {TextColor3 = "Accent"})
 
 						local RowLabelLabel = New("TextLabel", {
 							Parent = RowLayout,

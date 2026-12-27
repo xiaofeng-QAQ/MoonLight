@@ -712,7 +712,7 @@ function Library:CreateKeybindPanel(Parent)
 	end
 
 	function KeybindMenu:RefreshVisibility()
-		local ShouldShow = Library.Open == true and Library.KeybindPanelOpen == true and Library.KeybindEnabled ~= false
+		local ShouldShow = Library.KeybindPanelOpen == true and Library.KeybindEnabled ~= false
 		Frame.Visible = ShouldShow
 		return ShouldShow
 	end

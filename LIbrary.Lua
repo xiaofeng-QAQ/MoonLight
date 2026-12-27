@@ -89,6 +89,12 @@ local Library = {
 		GradientColorSequence = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
 		GradientRotation = 90,
 		GlassTransparency = 0.55,
+		PanelTransparency = 0.55,
+		ControlTransparency = 0.5,
+		HoverTransparency = 0.4,
+		TabActiveTransparency = 0.88,
+		StrokeTransparency = 0.45,
+		MainGradientSequence = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.92), NumberSequenceKeypoint.new(0.2, 0.95), NumberSequenceKeypoint.new(0.45, 0.97), NumberSequenceKeypoint.new(0.72, 0.95), NumberSequenceKeypoint.new(1, 0.93)}),
 	},
 }
 
@@ -104,7 +110,7 @@ local function ComputeMetrics(Style)
 		Width = math.min(Width, math.max(200, Viewport.X - 16))
 		Height = math.min(Height, math.max(200, Viewport.Y - 24))
 	else
-		Width, Height = 600, 400
+		Width, Height = 677, 644
 	end
 
 	return {
@@ -113,7 +119,7 @@ local function ComputeMetrics(Style)
 		ItemHeight = IsMobile and 28 or 23,
 		ButtonHeight = IsMobile and 32 or 27,
 		SliderHeight = IsMobile and 44 or 38,
-		SidebarWidth = IsMobile and 112 or 148,
+		SidebarWidth = IsMobile and 150 or 225,
 		TopbarHeight = IsMobile and 40 or 38,
 		FooterHeight = 0,
 		FontSize = IsMobile and 14 or 13,
@@ -606,14 +612,14 @@ function Library:CreateKeybindPanel(Parent)
 		Size = UDim2.fromOffset(Width, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = Library.Theme.PanelTransparency or 0.55,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 60,
 		ClipsDescendants = false,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, math.max(6, M.Corner))}),
-		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 		New("UIGradient", {
 			Color = Theme.GradientColorSequence,
 			Transparency = NumberSequence.new({
@@ -633,7 +639,7 @@ function Library:CreateKeybindPanel(Parent)
 		Position = UDim2.fromOffset(0, 34),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.Outline,
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = Library.Theme.ControlTransparency or 0.55,
 		BorderSizePixel = 0,
 		ZIndex = 61,
 	})
@@ -1064,7 +1070,7 @@ function KeySystem:Build()
 	local Overlay = New("Frame", {
 		Parent = ScreenGui,
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.35,
+		BackgroundTransparency = Library.Theme.PanelTransparency or 0.35,
 		BorderSizePixel = 0,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 1,
@@ -1077,13 +1083,13 @@ function KeySystem:Build()
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(PanelWidth, PanelHeight),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = Library.Theme.PanelTransparency or 0.5,
 		BorderSizePixel = 0,
 		GroupTransparency = 1,
 		ZIndex = 2,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, 16)}),
-		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 		New("UIGradient", {
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0.78),
@@ -1142,7 +1148,7 @@ function KeySystem:Build()
 		Position = UDim2.fromOffset(0, 56),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.Outline,
-		BackgroundTransparency = 0.45,
+		BackgroundTransparency = Library.Theme.ControlTransparency or 0.45,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	})
@@ -1165,12 +1171,12 @@ function KeySystem:Build()
 		Position = UDim2.fromOffset(0, 86),
 		Size = UDim2.new(1, 0, 0, 42),
 		BackgroundColor3 = Theme.Inline,
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = Library.Theme.ControlTransparency or 0.55,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-		New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+		New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.5}),
 		New("UIPadding", {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}),
 	})
 
@@ -1235,7 +1241,7 @@ function KeySystem:Build()
 		Position = UDim2.new(1, 0, 0, 162),
 		Size = UDim2.new(0.4, -4, 0, 38),
 		BackgroundColor3 = Theme.Inline,
-		BackgroundTransparency = 0.55,
+		BackgroundTransparency = Library.Theme.ControlTransparency or 0.55,
 		BorderSizePixel = 0,
 		Font = Enum.Font.Gotham,
 		TextSize = 13,
@@ -1245,7 +1251,7 @@ function KeySystem:Build()
 		ZIndex = 3,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-		New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+		New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.5}),
 	})
 	self.CopyButton = Copy
 
@@ -1739,7 +1745,7 @@ function Library:Notify(Info)
 	local Card = New("CanvasGroup", {
 		Parent = Container,
 		BackgroundColor3 = self.Theme.Background,
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = Library.Theme.PanelTransparency or 0.5,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -1748,7 +1754,7 @@ function Library:Notify(Info)
 		Position = UDim2.fromOffset(40, 0),
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-		New("UIStroke", {Color = self.Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIStroke", {Color = self.Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 		New("UIPadding", {PaddingTop = UDim.new(0, 7), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}),
 		New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 5)}),
 	})
@@ -1837,7 +1843,7 @@ function Library:Notify(Info)
 				local ActionButton = New("TextButton", {
 					Parent = ActionRow,
 					BackgroundColor3 = Action.AccentColor or Accent,
-					BackgroundTransparency = 0.75,
+					BackgroundTransparency = Library.Theme.ControlTransparency or 0.75,
 					BorderSizePixel = 0,
 					Size = UDim2.fromOffset(math.clamp(tonumber(Action.Width) or 78, 48, 160), 22),
 					Font = Enum.Font.GothamBold,
@@ -1849,7 +1855,7 @@ function Library:Notify(Info)
 					ZIndex = 4,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
-					New("UIStroke", {Color = Action.AccentColor or Accent, Thickness = 1, Transparency = 0.45}),
+					New("UIStroke", {Color = Action.AccentColor or Accent, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.45}),
 				})
 				ActionButton.MouseButton1Click:Connect(function()
 					if type(Action.Callback) == "function" then
@@ -2019,13 +2025,13 @@ function Library:CreateWindow(Options)
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 8),
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = Library.Theme.PanelTransparency or 0.5,
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(0, 26),
 		AutomaticSize = Enum.AutomaticSize.X,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 		New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)}),
 		New("UIListLayout", {FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}),
 	})
@@ -2088,7 +2094,7 @@ function Library:CreateWindow(Options)
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = MainSize,
 		BackgroundColor3 = Theme.Background,
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = Library.Theme.PanelTransparency or 0.5,
 		BorderSizePixel = 0,
 		Visible = false,
 		ClipsDescendants = true,
@@ -2096,7 +2102,7 @@ function Library:CreateWindow(Options)
 		Text = nil,
 	}, {
 		New("UICorner", {CornerRadius = UDim.new(0, M.Corner)}),
-		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+		New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 	})
 	self:AddThemeObject(Main, {BackgroundColor3 = "Background", BackgroundTransparency = "GlassTransparency"})
 	self:AddThemeObject(Main:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
@@ -2104,7 +2110,7 @@ function Library:CreateWindow(Options)
 	local MainGradient = New("UIGradient", {
 		Parent = Main,
 		Color = Theme.GradientColorSequence,
-		Transparency = NumberSequence.new({
+		Transparency = Theme.MainGradientSequence or NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 0.92),
 			NumberSequenceKeypoint.new(0.2, 0.95),
 			NumberSequenceKeypoint.new(0.45, 0.97),
@@ -2113,7 +2119,7 @@ function Library:CreateWindow(Options)
 		}),
 		Rotation = 55,
 	})
-	self:AddThemeObject(MainGradient, {Color = "GradientColorSequence", Rotation = "GradientRotation"})
+	self:AddThemeObject(MainGradient, {Color = "GradientColorSequence", Rotation = "GradientRotation", Transparency = "MainGradientSequence"})
 
 	local BackgroundImageLabel = New("ImageLabel", {
 		Name = "BackgroundImage",
@@ -2146,7 +2152,11 @@ function Library:CreateWindow(Options)
 	local MainScale = New("UIScale", {Parent = Main, Scale = M.Scale * 0.96})
 
 	local function RefreshBackgroundImage()
+		local IsOpaque = (Library.Theme.PanelTransparency or 0) <= 0
 		local Image = Library.Theme.BackgroundImage or ""
+		if IsOpaque then
+			Image = ""
+		end
 		local ResolvedVideo = ResolveBackgroundVideo(Image)
 		if ResolvedVideo ~= "" and ResolvedVideo ~= false then
 			BackgroundImageLabel.Image = ""
@@ -2316,7 +2326,7 @@ function Library:CreateWindow(Options)
 		Position = UDim2.new(0, 0, 0, TopbarHeight),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.Outline,
-		BackgroundTransparency = 0.5,
+		BackgroundTransparency = Library.Theme.ControlTransparency or 0.5,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	})
@@ -2325,14 +2335,15 @@ function Library:CreateWindow(Options)
 		Position = UDim2.new(0, 0, 0, TopbarHeight + 1),
 		Size = UDim2.new(1, 0, 0, 1),
 		BackgroundColor3 = Theme.Accent,
-		BackgroundTransparency = 0.6,
+		BackgroundTransparency = Library.Theme.ControlTransparency or 0.6,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	})
 
 	Sidebar = New("Frame", {
 		Parent = Main,
-		Position = UDim2.new(0, 8, 0, TopbarHeight + 10),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, TopbarHeight + 10),
 		Size = UDim2.new(0, SidebarWidth, 1, -(TopbarHeight + 18)),
 		BackgroundColor3 = Theme.Background,
 		BackgroundTransparency = 1,
@@ -2347,7 +2358,7 @@ function Library:CreateWindow(Options)
 
 	PageContainer = New("Frame", {
 		Parent = Main,
-		Position = UDim2.new(0, 16 + SidebarWidth, 0, TopbarHeight + 10),
+		Position = UDim2.new(0, 8, 0, TopbarHeight + 10),
 		Size = UDim2.new(1, -(SidebarWidth + 24), 1, -(TopbarHeight + 18)),
 		BackgroundTransparency = 1,
 		ZIndex = 2,
@@ -2413,7 +2424,7 @@ function Library:CreateWindow(Options)
 			Position = UDim2.new(0.5, 0, 0, 12),
 			Size = UDim2.fromOffset(132, 34),
 			BackgroundColor3 = Theme.Background,
-			BackgroundTransparency = 0.5,
+			BackgroundTransparency = Library.Theme.PanelTransparency or 0.5,
 			BorderSizePixel = 0,
 			Text = "",
 			AutoButtonColor = false,
@@ -2421,7 +2432,7 @@ function Library:CreateWindow(Options)
 			ZIndex = 1,
 		}, {
 			New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-			New("UIStroke", {Color = Theme.Outline, Thickness = 1.3, Transparency = 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+			New("UIStroke", {Color = Theme.Outline, Thickness = 1.3, Transparency = Library.Theme.StrokeTransparency or 0.25, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 			New("UIGradient", {
 				Transparency = NumberSequence.new({
 					NumberSequenceKeypoint.new(0, 0.55),
@@ -2431,6 +2442,7 @@ function Library:CreateWindow(Options)
 				Rotation = 20,
 			}),
 		})
+		self:AddThemeObject(Button, {BackgroundColor3 = "Background", BackgroundTransparency = "PanelTransparency"})
 
 		local Dot = New("Frame", {
 			Parent = Button,
@@ -2438,7 +2450,7 @@ function Library:CreateWindow(Options)
 			Position = UDim2.new(0, 12, 0.5, 0),
 			Size = UDim2.fromOffset(18, 18),
 			BackgroundColor3 = Theme.Accent,
-			BackgroundTransparency = 0.15,
+			BackgroundTransparency = Library.Theme.ControlTransparency or 0.15,
 			BorderSizePixel = 0,
 			ZIndex = 2,
 		}, {New("UICorner", {CornerRadius = UDim.new(1, 0)})})
@@ -2575,11 +2587,12 @@ function Library:CreateWindow(Options)
 
 	local Loader = New("Frame", {
 		Parent = ScreenGui,
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.5,
+		BackgroundColor3 = Theme.Background,
+		BackgroundTransparency = Library.Theme.PanelTransparency or 0.5,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 100,
 	})
+	self:AddThemeObject(Loader, {BackgroundColor3 = "Background", BackgroundTransparency = "PanelTransparency"})
 
 	local LoaderHolder = New("CanvasGroup", {
 		Parent = Loader,
@@ -2681,6 +2694,9 @@ function Library:CreateWindow(Options)
 		Watermark = Watermark,
 		BackgroundImage = BackgroundImageLabel,
 		Main = Main,
+		Sidebar = Sidebar,
+		PageContainer = PageContainer,
+		Topbar = Topbar,
 		Style = Style,
 		_Destroyed = false,
 	}
@@ -2829,7 +2845,7 @@ function Library:CreateWindow(Options)
 			BackgroundColor3 = Theme.Inline,
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
-			Size = UDim2.new(1, 0, 0, IsMobile and 32 or 28),
+			Size = UDim2.new(1, 0, 0, IsMobile and 36 or 40),
 			LayoutOrder = Order,
 			Text = "",
 			AutoButtonColor = false,
@@ -2851,11 +2867,11 @@ function Library:CreateWindow(Options)
 
 		local TextOffset = 12
 		if Icon and type(Icon) == "string" then
-			TabIcon = CreateIcon(TabButton, Icon, 14, Theme.TextDark)
+			TabIcon = CreateIcon(TabButton, Icon, 18, Theme.TextDark)
 			if TabIcon then
 				TabIcon.AnchorPoint = Vector2.new(0, 0.5)
-				TabIcon.Position = UDim2.new(0, 10, 0.5, 0)
-				TextOffset = 30
+				TabIcon.Position = UDim2.new(0, 16, 0.5, 0)
+				TextOffset = 44
 			end
 		end
 
@@ -2942,7 +2958,7 @@ function Library:CreateWindow(Options)
 			if TabPage:IsA("ScrollingFrame") then
 				TabPage.CanvasPosition = Vector2.new(0, 0)
 			end
-			Tween(TabButton, 0.18, {BackgroundTransparency = 0.88})
+			Tween(TabButton, 0.18, {BackgroundTransparency = Library.Theme.TabActiveTransparency or 0.88})
 			Tween(TabLabel, 0.18, {TextColor3 = Theme.Accent})
 			if Indicator then
 				Tween(Indicator, 0.18, {BackgroundTransparency = 0})
@@ -2973,8 +2989,12 @@ function Library:CreateWindow(Options)
 
 		function Tab:CreateGroup(GroupName, GroupOptions)
 			local Side = 1
+			local GroupIcon = nil
+			local GroupDesc = nil
 			if type(GroupOptions) == "table" then
 				Side = tonumber(GroupOptions.Side) or 1
+				GroupIcon = GroupOptions.Icon or GroupOptions.icon
+				GroupDesc = GroupOptions.Description or GroupOptions.description
 			elseif type(GroupOptions) == "number" then
 				Side = GroupOptions
 			end
@@ -2999,7 +3019,7 @@ function Library:CreateWindow(Options)
 			GroupFrame = New("Frame", {
 				Parent = ParentColumn,
 				BackgroundColor3 = Theme.Background,
-				BackgroundTransparency = 0.6,
+				BackgroundTransparency = Library.Theme.PanelTransparency or 0.6,
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
@@ -3015,17 +3035,27 @@ function Library:CreateWindow(Options)
 			local Header = New("Frame", {
 				Parent = GroupFrame,
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 24),
+				Size = UDim2.new(1, 0, 0, GroupDesc and 44 or 24),
 				LayoutOrder = 1,
 				ZIndex = 4,
 			})
+
+			local HeaderTextOffset = 2
+			if GroupIcon and type(GroupIcon) == "string" then
+				local IconImage = CreateIcon(Header, GroupIcon, 18, Theme.Accent)
+				if IconImage then
+					IconImage.AnchorPoint = Vector2.new(0, 0)
+					IconImage.Position = UDim2.fromOffset(0, GroupDesc and 1 or 3)
+					HeaderTextOffset = 26
+				end
+			end
 
 			GroupTitle = New("TextLabel", {
 				Parent = Header,
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(2, 0),
-				Size = UDim2.new(1, -30, 1, 0),
+				Position = UDim2.fromOffset(HeaderTextOffset, 0),
+				Size = UDim2.new(1, -(HeaderTextOffset + 28), 0, GroupDesc and 22 or 24),
 				Font = M.FontBold,
 				TextSize = IsMobile and 15 or 14,
 				Text = tostring(GroupName),
@@ -3036,6 +3066,25 @@ function Library:CreateWindow(Options)
 				ZIndex = 4,
 			})
 			self:AddThemeObject(GroupTitle, {TextColor3 = "TextDark"})
+
+			if GroupDesc and GroupDesc ~= "" then
+				local DescLabel = New("TextLabel", {
+					Parent = Header,
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(HeaderTextOffset, 22),
+					Size = UDim2.new(1, -(HeaderTextOffset + 28), 0, 18),
+					Font = M.Font,
+					TextSize = M.SmallFont,
+					Text = tostring(GroupDesc),
+					TextColor3 = Theme.TextDark,
+					TextTransparency = 0.35,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ZIndex = 4,
+				})
+				self:AddThemeObject(DescLabel, {TextColor3 = "TextDark"})
+			end
 
 			GroupArrow = New("TextButton", {
 				Parent = Header,
@@ -3107,7 +3156,7 @@ function Library:CreateWindow(Options)
 				local Divider = New("Frame", {
 					Parent = Root,
 					BackgroundColor3 = Theme.Outline,
-					BackgroundTransparency = 0.85,
+					BackgroundTransparency = Library.Theme.ControlTransparency or 0.85,
 					BorderSizePixel = 0,
 					AnchorPoint = Vector2.new(0.5, 1),
 					Position = UDim2.new(0.5, 0, 1, 0),
@@ -3167,7 +3216,7 @@ function Library:CreateWindow(Options)
 					Parent = Holder,
 					Color = Value and Theme.Accent or Theme.ElementStroke,
 					Thickness = 1,
-					Transparency = 0.3,
+					Transparency = Library.Theme.StrokeTransparency or 0.3,
 				})
 				local Knob = New("Frame", {
 					Parent = Holder,
@@ -3226,7 +3275,7 @@ function Library:CreateWindow(Options)
 				local Root = New("TextButton", {
 					Parent = Container,
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.55,
+					BackgroundTransparency = Library.Theme.ControlTransparency or 0.55,
 					BorderSizePixel = 0,
 					Size = UDim2.new(1, 0, 0, M.RowHeight),
 					LayoutOrder = NextOrder(),
@@ -3376,7 +3425,7 @@ function Library:CreateWindow(Options)
 						ZIndex = 5,
 					}, {
 						New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-						New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+						New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.5}),
 					})
 					self:AddThemeObject(TrackFrame, {BackgroundColor3 = "Inline"})
 
@@ -3401,7 +3450,7 @@ function Library:CreateWindow(Options)
 						ZIndex = 7,
 					}, {
 						New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-						New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = 0.6}),
+						New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.6}),
 					})
 					self:AddThemeObject(Knob, {BackgroundColor3 = "Accent"})
 
@@ -3531,7 +3580,7 @@ function Library:CreateWindow(Options)
 					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.5}),
 				})
 				self:AddThemeObject(Box, {BackgroundColor3 = "Inline"})
 
@@ -3573,13 +3622,13 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(0, 0, 0, DropdownRowHeight + 5),
 					Size = UDim2.new(1, 0, 0, PopupHeight),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.45,
+					BackgroundTransparency = Library.Theme.PanelTransparency or 0.45,
 					BorderSizePixel = 0,
 					Visible = false,
 					ZIndex = 10,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
+					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
 				})
 				self:AddThemeObject(Popup, {BackgroundColor3 = "Inline", BackgroundTransparency = "GlassTransparency"})
@@ -3715,7 +3764,7 @@ function Library:CreateWindow(Options)
 						})
 						self:AddThemeObject(ItemLabel, {TextColor3 = "Text"})
 
-						Item.MouseEnter:Connect(function() Tween(Item, 0.12, {BackgroundTransparency = 0.4}) end)
+						Item.MouseEnter:Connect(function() Tween(Item, 0.12, {BackgroundTransparency = Library.Theme.HoverTransparency or 0.4}) end)
 						Item.MouseLeave:Connect(function() Tween(Item, 0.12, {BackgroundTransparency = 1}) end)
 						Item.MouseButton1Click:Connect(function()
 							if Multi then
@@ -3767,7 +3816,7 @@ function Library:CreateWindow(Options)
 							ZIndex = 13,
 						})
 						Clear.MouseEnter:Connect(function()
-							Tween(Clear, 0.12, {BackgroundTransparency = 0.4})
+							Tween(Clear, 0.12, {BackgroundTransparency = Library.Theme.HoverTransparency or 0.4})
 							Tween(ClearLabel, 0.12, {TextColor3 = Library.Theme.Text})
 						end)
 						Clear.MouseLeave:Connect(function()
@@ -3884,7 +3933,7 @@ function Library:CreateWindow(Options)
 					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.5}),
 				})
 				local SelectedLabel = New("TextLabel", {
 					Parent = Box,
@@ -3919,13 +3968,13 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(0, 0, 0, M.RowHeight + 5),
 					Size = UDim2.new(1, 0, 0, PopupHeight),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.45,
+					BackgroundTransparency = Library.Theme.PanelTransparency or 0.45,
 					BorderSizePixel = 0,
 					Visible = false,
 					ZIndex = 10,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
+					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 4), PaddingBottom = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4)}),
 				})
 				self:AddThemeObject(Popup, {BackgroundColor3 = "Inline", BackgroundTransparency = "GlassTransparency"})
@@ -4189,7 +4238,7 @@ function Library:CreateWindow(Options)
 					ZIndex = 5,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.4}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.4}),
 				})
 
 				local Picker = New("Frame", {
@@ -4197,13 +4246,13 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(0, 0, 0, BaseRowHeight + 6),
 					Size = UDim2.new(1, 0, 0, PickerHeight),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.45,
+					BackgroundTransparency = Library.Theme.PanelTransparency or 0.45,
 					BorderSizePixel = 0,
 					Visible = false,
 					ZIndex = 10,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 8)}),
-					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
+					New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.4}),
 					New("UIPadding", {PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}),
 					New("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8)}),
 				})
@@ -4272,7 +4321,7 @@ function Library:CreateWindow(Options)
 					ZIndex = 16,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-					New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 2, Transparency = 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
+					New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 2, Transparency = Library.Theme.StrokeTransparency or 0.2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}),
 					New("Frame", {
 						Size = UDim2.fromOffset(6, 6),
 						AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4325,7 +4374,7 @@ function Library:CreateWindow(Options)
 					ZIndex = 15,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(1, 0)}),
-					New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = 0.2}),
+					New("UIStroke", {Color = Color3.fromRGB(255, 255, 255), Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.2}),
 				})
 
 				local InputRow = New("Frame", {
@@ -4637,7 +4686,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(1, -(ModeButtonWidth + 10), 0.5, 0),
 					Size = UDim2.fromOffset(IsMobile and 76 or 70, M.RowHeight - 8),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.35,
+					BackgroundTransparency = Library.Theme.ControlTransparency or 0.35,
 					BorderSizePixel = 0,
 					Font = M.Font,
 					TextSize = M.SmallFont + 1,
@@ -4647,7 +4696,7 @@ function Library:CreateWindow(Options)
 					ZIndex = 6,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
-					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.5}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.5}),
 				})
 				self:AddThemeObject(PickerButton, {BackgroundColor3 = "Inline", TextColor3 = "Text"})
 				self:AddThemeObject(PickerButton:FindFirstChildWhichIsA("UIStroke"), {Color = "ElementStroke"})
@@ -4658,7 +4707,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.new(1, -6, 0.5, 0),
 					Size = UDim2.fromOffset(ModeButtonWidth, M.RowHeight - 8),
 					BackgroundColor3 = Theme.Inline,
-					BackgroundTransparency = 0.5,
+					BackgroundTransparency = Library.Theme.ControlTransparency or 0.5,
 					BorderSizePixel = 0,
 					Font = M.Font,
 					TextSize = M.SmallFont,
@@ -4668,9 +4717,9 @@ function Library:CreateWindow(Options)
 					ZIndex = 6,
 				}, {
 					New("UICorner", {CornerRadius = UDim.new(0, 5)}),
-					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.6}),
+					New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.6}),
 				})
-				self:AddThemeObject(ModeButton, {BackgroundColor3 = "Inline", TextColor3 = "TextDark"})
+				self:AddThemeObject(ModeButton, {BackgroundColor3 = "Inline", TextColor3 = "TextDark", BackgroundTransparency = "ControlTransparency"})
 				self:AddThemeObject(ModeButton:FindFirstChildWhichIsA("UIStroke"), {Color = "ElementStroke"})
 
 				local KeybindsToggle
@@ -4827,7 +4876,7 @@ function Library:CreateWindow(Options)
 							ZIndex = 62,
 						}, {
 							New("UICorner", {CornerRadius = UDim.new(0, 6)}),
-							New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = 0.65}),
+							New("UIStroke", {Color = Theme.ElementStroke, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.65}),
 						})
 						Library:AddThemeObject(Row, {BackgroundColor3 = "Inline"})
 						Library:AddThemeObject(Row:FindFirstChildWhichIsA("UIStroke"), {Color = "ElementStroke"})
@@ -4846,13 +4895,13 @@ function Library:CreateWindow(Options)
 							Name = "Checkbox",
 							Parent = RowLayout,
 							BackgroundColor3 = Theme.Inline,
-							BackgroundTransparency = 0.3,
+							BackgroundTransparency = Library.Theme.ControlTransparency or 0.3,
 							Size = UDim2.fromOffset(IsMobile and 18 or 15, IsMobile and 18 or 15),
 							LayoutOrder = 1,
 							ZIndex = 63,
 						}, {
 							New("UICorner", {CornerRadius = UDim.new(0, 4)}),
-							New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = 0.4}),
+							New("UIStroke", {Color = Theme.Outline, Thickness = 1, Transparency = Library.Theme.StrokeTransparency or 0.4}),
 						})
 						Library:AddThemeObject(Checkbox, {BackgroundColor3 = "Inline"})
 						Library:AddThemeObject(Checkbox:FindFirstChildWhichIsA("UIStroke"), {Color = "Outline"})
@@ -4988,7 +5037,7 @@ function Library:CreateWindow(Options)
 					Position = UDim2.fromScale(0.5, 0.5),
 					Size = UDim2.new(1, 0, 0, 1),
 					BackgroundColor3 = Theme.Outline,
-					BackgroundTransparency = 0.5,
+					BackgroundTransparency = Library.Theme.ControlTransparency or 0.5,
 					BorderSizePixel = 0,
 					ZIndex = 5,
 				})
@@ -5623,7 +5672,7 @@ function Library:CreateWindow(Options)
 					Canvas:Clear()
 					Canvas:AddFrame({
 						BackgroundColor3 = "AccentColor",
-						BackgroundTransparency = 0.9,
+						BackgroundTransparency = Library.Theme.ControlTransparency or 0.9,
 						Position = UDim2.fromOffset(-24, -34),
 						Size = UDim2.fromOffset(130, 130),
 						CornerRadius = 90,
@@ -5663,7 +5712,7 @@ function Library:CreateWindow(Options)
 					})
 					Canvas:AddLine({
 						BackgroundColor3 = "AccentColor",
-						BackgroundTransparency = 0.35,
+						BackgroundTransparency = Library.Theme.ControlTransparency or 0.35,
 						Position = UDim2.new(0, 88, 1, -24),
 						Size = UDim2.new(1, -108, 0, 1),
 						ZIndex = 8,
@@ -5826,7 +5875,7 @@ function Library:CreateWindow(Options)
 				local Panel = New("Frame", {
 					Parent = Container,
 					BackgroundColor3 = Library.Theme.Inline,
-					BackgroundTransparency = 0.5,
+					BackgroundTransparency = Library.Theme.PanelTransparency or 0.5,
 					BorderSizePixel = 0,
 					ClipsDescendants = true,
 					Size = UDim2.new(1, 0, 0, Height),
@@ -5837,7 +5886,7 @@ function Library:CreateWindow(Options)
 					New("UIStroke", {
 						Color = ResolveColor(Info.StrokeColor, Library.Theme.Outline),
 						Thickness = 1,
-						Transparency = 0.35,
+						Transparency = Library.Theme.StrokeTransparency or 0.35,
 						ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 					}),
 				})
@@ -5880,7 +5929,7 @@ function Library:CreateWindow(Options)
 					Parent = Panel,
 					AnchorPoint = Vector2.new(1, 0),
 					BackgroundColor3 = Library.Theme.Accent,
-					BackgroundTransparency = 0.82,
+					BackgroundTransparency = Library.Theme.ControlTransparency or 0.82,
 					Position = UDim2.new(1, -10, 0, 10),
 					Size = UDim2.fromOffset(52, 18),
 					Font = M.FontBold,
